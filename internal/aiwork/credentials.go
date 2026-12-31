@@ -317,16 +317,38 @@ func authFromCredential(cred Credential, fileName, path string) (AuthData, error
 			"site": cred.Site,
 			"uid":  cred.UID,
 		},
+		// Metadata is what the CPA conductor inspects for credential health:
+		// access_token lets AccessTokenExpirationTime()/HasValidAccessToken see
+		// the real expiry (without it the core reports an expired account as
+		// "active"), and refresh_interval_seconds schedules the proactive
+		// auth.refresh rotation because plugin providers have no registered
+		// refresh lead. Mirrors the cpa-workbuddy contract.
 		Metadata: map[string]any{
-			"site":          cred.Site,
-			"uid":           cred.UID,
-			"display_name":  cred.DisplayName,
-			"email":         MaskEmail(cred.Email),
-			"phone":         MaskPhone(cred.Phone),
-			"expires_at":    cred.Auth.ExpiresAt,
-			"credential_id": cred.ID(),
+			"site":                     cred.Site,
+			"uid":                      cred.UID,
+			"display_name":             cred.DisplayName,
+			"email":                    MaskEmail(cred.Email),
+			"phone":                    MaskPhone(cred.Phone),
+			"expires_at":               cred.Auth.ExpiresAt,
+			"access_token":             cred.Auth.AccessToken,
+			"refresh_token":            cred.Auth.RefreshToken,
+			"refresh_interval_seconds": refreshIntervalSeconds(cred.Auth.ExpiresIn),
+			"credential_id":            cred.ID(),
 		},
 	}, nil
+}
+
+// refreshIntervalSeconds picks the proactive refresh cadence for the CPA
+// conductor. AiWork access tokens live for ExpiresIn seconds (typically 7200);
+// refreshing one lead window before expiry keeps the account continuously
+// usable without hammering the rotation endpoint. Short or unknown lifetimes
+// fall back to the lead itself.
+func refreshIntervalSeconds(expiresIn int64) int64 {
+	const lead = int64(refreshLead / time.Second)
+	if expiresIn > 2*lead {
+		return expiresIn - lead
+	}
+	return lead
 }
 
 // parseAuth handles the CPA auth.parse RPC.

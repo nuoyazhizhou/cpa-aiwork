@@ -327,3 +327,46 @@ func TestCredentialRoundTripPreservesPhone(t *testing.T) {
 		t.Fatalf("auth metadata must carry the masked phone: %+v", auth.Metadata)
 	}
 }
+
+// TestAuthMetadataCarriesTokensAndInterval: the CPA conductor reads
+// access_token/expires_at for credential health and refresh_interval_seconds
+// for proactive refresh scheduling. Without them an expired account stays
+// "active" in the credential page and its token is never rotated.
+func TestAuthMetadataCarriesTokensAndInterval(t *testing.T) {
+	auth, err := authFromCredential(testCredential(), "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if auth.Metadata["access_token"] != "at-old" {
+		t.Fatalf("metadata must carry access_token for expiry checks: %+v", auth.Metadata)
+	}
+	if auth.Metadata["refresh_token"] != "rt-old" {
+		t.Fatalf("metadata must carry refresh_token: %+v", auth.Metadata)
+	}
+	if auth.Metadata["expires_at"] != "2027-01-31T12:00:00Z" {
+		t.Fatalf("metadata must carry expires_at: %+v", auth.Metadata)
+	}
+	interval, ok := auth.Metadata["refresh_interval_seconds"].(int64)
+	if !ok || interval != 6900 { // 7200 - 300 lead
+		t.Fatalf("metadata must schedule proactive refresh near expiry, got %+v", auth.Metadata["refresh_interval_seconds"])
+	}
+}
+
+// TestRefreshIntervalSeconds: long lifetimes refresh one lead before expiry,
+// short or unknown ones fall back to the lead itself.
+func TestRefreshIntervalSeconds(t *testing.T) {
+	cases := []struct {
+		expiresIn, want int64
+	}{
+		{7200, 6900},
+		{600, 300},
+		{0, 300},
+		{300, 300},
+		{601, 301},
+	}
+	for _, tc := range cases {
+		if got := refreshIntervalSeconds(tc.expiresIn); got != tc.want {
+			t.Fatalf("refreshIntervalSeconds(%d) = %d, want %d", tc.expiresIn, got, tc.want)
+		}
+	}
+}
