@@ -112,81 +112,23 @@ func (s *Service) syncDesktopTokens(cred Credential, site Site) desktopSyncResul
 		return res
 	}
 
-	home, err := s.desktopHomeDir()
-	if err != nil || strings.TrimSpace(home) == "" {
-		res.Reason = desktopSyncStateDirMissing
+	snap, reason, errDetail := s.readDesktopAuthSnapshot(cred, site)
+	res.StateDir = snap.stateDir
+	if reason != "" {
+		res.Reason = reason
+		res.Error = errDetail
 		return finish()
 	}
-	stateDir := filepath.Join(home, site.StateDirName)
-	if info, statErr := os.Stat(stateDir); statErr != nil || !info.IsDir() {
-		res.Reason = desktopSyncStateDirMissing
-		return finish()
-	}
-	res.StateDir = stateDir
+	stateDir := snap.stateDir
+	cfg := snap.cfg
+	ext := snap.ext
 
-	// Never race with a half-finished switch transaction on the same directory.
-	if _, statErr := os.Stat(s.switchJournalPath(site, stateDir)); statErr == nil {
-		res.Reason = desktopSyncSwitchPending
-		return finish()
-	}
-
-	configRead, err := readStateFile(stateDir, "config.json")
-	if err != nil {
-		res.Reason = desktopSyncConfigInvalid
-		res.Error = err.Error()
-		return finish()
-	}
-	if !configRead.existed {
-		res.Reason = desktopSyncConfigInvalid
-		return finish()
-	}
-	envRead, err := readStateFile(stateDir, ".env")
-	if err != nil {
-		res.Reason = desktopSyncWriteFailed
-		res.Error = err.Error()
-		return finish()
-	}
+	// The generation file is write-back bookkeeping only; absorption does not
+	// need it.
 	genRead, err := readStateFile(stateDir, ".config-reload-generation.json")
 	if err != nil {
 		res.Reason = desktopSyncWriteFailed
 		res.Error = err.Error()
-		return finish()
-	}
-
-	var cfg map[string]any
-	dec := json.NewDecoder(bytes.NewReader(configRead.raw))
-	dec.UseNumber()
-	if err := dec.Decode(&cfg); err != nil || cfg == nil {
-		res.Reason = desktopSyncConfigInvalid
-		return finish()
-	}
-	aiworkMap, _ := cfg["aiwork"].(map[string]any)
-	ext, _ := aiworkMap["external_auth"].(map[string]any)
-	if ext == nil {
-		res.Reason = desktopSyncConfigInvalid
-		return finish()
-	}
-	if base := stringField(ext, "base_url"); base != "" {
-		if existingSite, ok := siteForAuthBaseURL(base); !ok || existingSite.ID != site.ID {
-			res.Reason = desktopSyncSiteMismatch
-			return finish()
-		}
-	}
-
-	// Only touch the directory while the desktop is logged in as THIS account.
-	uid := ""
-	if diag, ok := cfg["diagnostics"].(map[string]any); ok {
-		if identity, ok := diag["identity"].(map[string]any); ok {
-			uid = stringField(identity, "user_id")
-			if uid == "" {
-				if lp, ok := identity["login_provenance"].(map[string]any); ok {
-					uid = stringField(lp, "user_id")
-				}
-			}
-		}
-	}
-	if uid == "" || uid != cred.UID {
-		res.Reason = desktopSyncAccountInactive
 		return finish()
 	}
 
@@ -198,8 +140,6 @@ func (s *Service) syncDesktopTokens(cred Credential, site Site) desktopSyncResul
 		return finish()
 	}
 	expiresValue := strconv.FormatInt(expires.Unix(), 10)
-
-	envMap := parseDotEnv(envRead.raw)
 	upserts := map[string]string{}
 	configChanged := false
 
@@ -221,7 +161,7 @@ func (s *Service) syncDesktopTokens(cred Credential, site Site) desktopSyncResul
 				if name, isRef := envRefName(trimmed); isRef {
 					upserts[name] = value
 					if legacy != "" && legacy != name {
-						if _, ok := envMap[legacy]; ok {
+						if _, ok := snap.env[legacy]; ok {
 							upserts[legacy] = value
 						}
 					}
@@ -257,9 +197,9 @@ func (s *Service) syncDesktopTokens(cred Credential, site Site) desktopSyncResul
 		return finish()
 	}
 
-	envAfter := envRead.raw
+	envAfter := snap.envFile.raw
 	if len(upserts) > 0 {
-		envAfter = mergeDotEnv(envRead.raw, upserts)
+		envAfter = mergeDotEnv(snap.envFile.raw, upserts)
 		resolved := parseDotEnv(envAfter)
 		for key, want := range upserts {
 			if resolved[key] != want {
@@ -280,8 +220,8 @@ func (s *Service) syncDesktopTokens(cred Credential, site Site) desktopSyncResul
 		configAfter = append(encoded, '\n')
 	}
 
-	envDiff := len(upserts) > 0 && !bytes.Equal(envAfter, envRead.raw)
-	configDiff := configChanged && !bytes.Equal(configAfter, configRead.raw)
+	envDiff := len(upserts) > 0 && !bytes.Equal(envAfter, snap.envFile.raw)
+	configDiff := configChanged && !bytes.Equal(configAfter, snap.configFile.raw)
 	if !envDiff && !configDiff {
 		res.Reason = desktopSyncUpToDate
 		return finish()
@@ -299,7 +239,7 @@ func (s *Service) syncDesktopTokens(cred Credential, site Site) desktopSyncResul
 		res.ConfigUpdated = true
 	}
 	if envDiff {
-		perm := envRead.mode
+		perm := snap.envFile.mode
 		if perm == 0 {
 			perm = 0o600
 		}
@@ -327,6 +267,92 @@ func (s *Service) syncDesktopTokens(cred Credential, site Site) desktopSyncResul
 	res.Reason = desktopSyncSynced
 	res.ReloadGeneration = genValue
 	return finish()
+}
+
+// desktopAuthSnapshot is the validated, read-only view of the local desktop
+// state for the SAME site+account as a credential. Both the token write-back
+// (syncDesktopTokens) and the pre-refresh absorption (token_sources.go) build
+// on it. Callers must hold s.switchMu.
+type desktopAuthSnapshot struct {
+	stateDir   string
+	configFile stateFileRead
+	cfg        map[string]any
+	ext        map[string]any
+	envFile    stateFileRead
+	env        map[string]string
+}
+
+// readDesktopAuthSnapshot locates the desktop state directory for site and
+// verifies it currently holds the SAME account as cred. reason is "" on
+// success; failures reuse the desktopSync* reason vocabulary. It never writes.
+func (s *Service) readDesktopAuthSnapshot(cred Credential, site Site) (desktopAuthSnapshot, string, string) {
+	home, err := s.desktopHomeDir()
+	if err != nil || strings.TrimSpace(home) == "" {
+		return desktopAuthSnapshot{}, desktopSyncStateDirMissing, ""
+	}
+	stateDir := filepath.Join(home, site.StateDirName)
+	if info, statErr := os.Stat(stateDir); statErr != nil || !info.IsDir() {
+		return desktopAuthSnapshot{}, desktopSyncStateDirMissing, ""
+	}
+
+	// Never race with a half-finished switch transaction on the same directory.
+	if _, statErr := os.Stat(s.switchJournalPath(site, stateDir)); statErr == nil {
+		return desktopAuthSnapshot{}, desktopSyncSwitchPending, ""
+	}
+
+	configRead, err := readStateFile(stateDir, "config.json")
+	if err != nil {
+		return desktopAuthSnapshot{}, desktopSyncConfigInvalid, err.Error()
+	}
+	if !configRead.existed {
+		return desktopAuthSnapshot{}, desktopSyncConfigInvalid, ""
+	}
+	envFile, err := readStateFile(stateDir, ".env")
+	if err != nil {
+		return desktopAuthSnapshot{}, desktopSyncWriteFailed, err.Error()
+	}
+
+	var cfg map[string]any
+	dec := json.NewDecoder(bytes.NewReader(configRead.raw))
+	dec.UseNumber()
+	if err := dec.Decode(&cfg); err != nil || cfg == nil {
+		return desktopAuthSnapshot{}, desktopSyncConfigInvalid, ""
+	}
+	aiworkMap, _ := cfg["aiwork"].(map[string]any)
+	ext, _ := aiworkMap["external_auth"].(map[string]any)
+	if ext == nil {
+		return desktopAuthSnapshot{}, desktopSyncConfigInvalid, ""
+	}
+	if base := stringField(ext, "base_url"); base != "" {
+		if existingSite, ok := siteForAuthBaseURL(base); !ok || existingSite.ID != site.ID {
+			return desktopAuthSnapshot{}, desktopSyncSiteMismatch, ""
+		}
+	}
+
+	// Only touch the directory while the desktop is logged in as THIS account.
+	uid := ""
+	if diag, ok := cfg["diagnostics"].(map[string]any); ok {
+		if identity, ok := diag["identity"].(map[string]any); ok {
+			uid = stringField(identity, "user_id")
+			if uid == "" {
+				if lp, ok := identity["login_provenance"].(map[string]any); ok {
+					uid = stringField(lp, "user_id")
+				}
+			}
+		}
+	}
+	if uid == "" || uid != cred.UID {
+		return desktopAuthSnapshot{}, desktopSyncAccountInactive, ""
+	}
+
+	return desktopAuthSnapshot{
+		stateDir:   stateDir,
+		configFile: configRead,
+		cfg:        cfg,
+		ext:        ext,
+		envFile:    envFile,
+		env:        parseDotEnv(envFile.raw),
+	}, "", ""
 }
 
 // desktopSyncStatusView reports non-secret write-back bookkeeping for GET /status.

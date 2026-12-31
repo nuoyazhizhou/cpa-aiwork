@@ -119,6 +119,20 @@ func (s *Service) authRefresh(ctx context.Context, raw []byte, call func(string,
 // refreshCredential rotates the OAuth tokens (and the router key when missing
 // or forced) for one credential. Host-owned metadata is preserved because only
 // the auth block is replaced.
+//
+// The rotation is convergence-aware: several local holders (desktop client,
+// this plugin, later Cockpit Tools) share one login and each invalidates the
+// previous refresh_token when it rotates.
+//
+//   - Phase A (absorb): before any network call, read the external holders; a
+//     strictly newer pair is adopted — outright when its access token is still
+//     valid (no network call at all), otherwise its refresh token is preferred
+//     for the rotation because our stored one was almost certainly invalidated.
+//   - Phase B (race recovery): when the upstream rejects our refresh token,
+//     the sources are re-read once; a genuinely different token is retried
+//     before declaring reauth_required.
+//   - Finalize: the winning pair is written back to the other holders so they
+//     stay logged in (desktop .env + reload generation bump).
 func (s *Service) refreshCredential(ctx context.Context, cred Credential, callbackID string, call func(string, []byte) ([]byte, error), forceKeyExchange bool) (Credential, error) {
 	site, ok := cred.SiteConfig()
 	if !ok {
@@ -140,12 +154,49 @@ func (s *Service) refreshCredential(ctx context.Context, cred Credential, callba
 		return Credential{}, failure("reauth_required", "no refresh_token is stored; capture the local login again", 401)
 	}
 
-	resp, err := s.postTokenRefresh(ctx, site, cred, callbackID, call)
-	if err != nil {
-		return Credential{}, err
+	// Phase A — absorb newer external pairs before touching the network.
+	active := cred
+	if cand, ok := s.absorbExternalTokens(cred, site); ok {
+		if cand.accessUsable(timeNow().Add(refreshLead)) {
+			// The absorbed pair is still fresh: adopt it without a network
+			// rotation. Finalize keeps the other holders consistent (the
+			// desktop write-back becomes a no-op for the winning holder).
+			next := cred
+			next.Auth.AccessToken = cand.AccessToken
+			next.Auth.RefreshToken = cand.RefreshToken
+			next.Auth.ExpiresIn = int64(cand.ExpiresAt.Sub(timeNow()).Seconds())
+			next.Auth.ExpiresAt = FormatExpiresAt(cand.ExpiresAt)
+			return s.finalizeRotation(ctx, cred, next, account, key, callbackID, call, site, forceKeyExchange)
+		}
+		// The external holder rotated more recently than we did; the stored
+		// refresh token was almost certainly invalidated in that rotation.
+		// Prefer the holder's token for the network refresh.
+		active.Auth.RefreshToken = cand.RefreshToken
 	}
 
-	next := cred
+	resp, err := s.postTokenRefresh(ctx, site, active, callbackID, call)
+	if err != nil {
+		// Phase B — rotation race. Another holder may have rotated the pair
+		// between our capture and this request; the server then rejects our
+		// refresh token while a newer one sits in the external holder. Re-read
+		// the sources once and retry with a genuinely different token instead
+		// of declaring the login dead.
+		var detail *Error
+		if errors.As(err, &detail) && detail.HTTPStatus == 401 {
+			if cand, ok := s.absorbExternalTokens(cred, site); ok && cand.RefreshToken != active.Auth.RefreshToken {
+				retried := active
+				retried.Auth.RefreshToken = cand.RefreshToken
+				if resp2, err2 := s.postTokenRefresh(ctx, site, retried, callbackID, call); err2 == nil {
+					resp, err, active = resp2, nil, retried
+				}
+			}
+		}
+		if err != nil {
+			return Credential{}, err
+		}
+	}
+
+	next := active
 	next.Auth.AccessToken = resp.AccessToken
 	if strings.TrimSpace(resp.RefreshToken) != "" {
 		next.Auth.RefreshToken = resp.RefreshToken
@@ -158,6 +209,14 @@ func (s *Service) refreshCredential(ctx context.Context, cred Credential, callba
 		next.Auth.ExpiresAt = FormatExpiresAt(timeNow().UTC().Add(2 * time.Hour))
 	}
 
+	return s.finalizeRotation(ctx, cred, next, account, key, callbackID, call, site, forceKeyExchange)
+}
+
+// finalizeRotation completes a rotation regardless of its origin (network
+// refresh or external absorption): re-exchanges the router key when required
+// or forced, writes the new pair back to the other local holders and caches
+// the rotation result. source is the credential the rotation started from.
+func (s *Service) finalizeRotation(ctx context.Context, source Credential, next Credential, account *refreshAccount, key rotationKey, callbackID string, call func(string, []byte) ([]byte, error), site Site, forceKeyExchange bool) (Credential, error) {
 	var exchangeErr error
 	if strings.TrimSpace(next.Auth.RouterAPIKey) == "" || forceKeyExchange {
 		exchanged, exchangedBase, exErr := s.exchangeRouterKey(ctx, next, callbackID, call)
@@ -180,7 +239,7 @@ func (s *Service) refreshCredential(ctx context.Context, cred Credential, callba
 	s.syncDesktopTokens(next, site)
 
 	next.SyncMeta()
-	s.storeRotation(account, key, cred.Auth.AccessToken, next)
+	s.storeRotation(account, key, source.Auth.AccessToken, next)
 	if exchangeErr != nil && strings.TrimSpace(next.Auth.RouterAPIKey) == "" {
 		return Credential{}, exchangeErr
 	}

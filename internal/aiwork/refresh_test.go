@@ -28,6 +28,16 @@ func refreshRequestRaw(t *testing.T, cred Credential) []byte {
 	return raw
 }
 
+// newRefreshService builds a service with the desktop state redirected to an
+// empty temp dir so token absorption and write-back never touch the real
+// machine during refresh tests.
+func newRefreshService(t *testing.T) *Service {
+	t.Helper()
+	svc := New()
+	svc.desktopHomeOverride = t.TempDir()
+	return svc
+}
+
 func TestRefreshConcurrentSingleFlight(t *testing.T) {
 	defer fixedNow(time.Date(2026, 12, 30, 4, 0, 0, 0, time.UTC))()
 	host := newFakeHost()
@@ -44,7 +54,7 @@ func TestRefreshConcurrentSingleFlight(t *testing.T) {
 		}
 		return httpResponse{StatusCode: 404}
 	}
-	svc := New()
+	svc := newRefreshService(t)
 	defer svc.Close()
 	cred := testCredential()
 	raw := refreshRequestRaw(t, cred)
@@ -88,7 +98,7 @@ func TestRefreshInvalidGrantRequiresReauth(t *testing.T) {
 	host.http = func(req hostRequest) httpResponse {
 		return httpResponse{StatusCode: 401, Body: []byte(`{"success":false,"data":null,"code":401,"errorCode":"REFRESH_TOKEN_INVALID","errorMessage":"Invalid refresh token","traceId":"x"}`)}
 	}
-	svc := New()
+	svc := newRefreshService(t)
 	defer svc.Close()
 	cred := testCredential()
 	_, err := svc.authRefresh(context.Background(), refreshRequestRaw(t, cred), host.call)
@@ -106,7 +116,7 @@ func TestRefreshRateLimitKeepsCredential(t *testing.T) {
 	host.http = func(req hostRequest) httpResponse {
 		return httpResponse{StatusCode: 429, Headers: map[string][]string{"Retry-After": {"30"}}, Body: []byte(`{"error":"too_many_requests"}`)}
 	}
-	svc := New()
+	svc := newRefreshService(t)
 	defer svc.Close()
 	cred := testCredential()
 	_, err := svc.authRefresh(context.Background(), refreshRequestRaw(t, cred), host.call)
@@ -137,7 +147,7 @@ func TestRefreshExchangesRouterKeyWhenMissing(t *testing.T) {
 			return httpResponse{StatusCode: 404}
 		}
 	}
-	svc := New()
+	svc := newRefreshService(t)
 	defer svc.Close()
 	cred := testCredential()
 	cred.Auth.RouterAPIKey = ""
@@ -162,7 +172,7 @@ func TestExchangeRouterKeyAdoptsAllowedRouterBase(t *testing.T) {
 	host.http = func(req hostRequest) httpResponse {
 		return httpResponse{StatusCode: 200, Body: []byte(`{"success":true,"data":{"sk":"rk-1","routerBaseUrl":"https://aiwork-api.dtagi.cn/","status":"ACTIVE"}}`)}
 	}
-	svc := New()
+	svc := newRefreshService(t)
 	defer svc.Close()
 	cred := testCredential()
 	cred.ExchangeURL = "https://aiwork.dtagi.cn/api/v1/router/apikey/exchange"
@@ -188,7 +198,7 @@ func TestExchangeRouterKeyAdoptsAllowedRouterBase(t *testing.T) {
 }
 
 func TestExchangeRouterKeyErrorMapping(t *testing.T) {
-	svc := New()
+	svc := newRefreshService(t)
 	defer svc.Close()
 	cred := testCredential()
 	cred.ExchangeURL = "https://aiwork.dtagi.cn/api/v1/router/apikey/exchange"
@@ -268,7 +278,7 @@ func TestRefreshWithoutExchangeURLFailsClearly(t *testing.T) {
 		}
 		return httpResponse{StatusCode: 404}
 	}
-	svc := New()
+	svc := newRefreshService(t)
 	defer svc.Close()
 	cred := testCredential()
 	cred.Auth.RouterAPIKey = ""
@@ -289,7 +299,7 @@ func TestRefreshUsesVerifiedEndpointAndPayload(t *testing.T) {
 		gotCT = firstHeader(req.Headers, "Content-Type")
 		return httpResponse{StatusCode: 200, Body: []byte(`{"success":true,"data":{"accessToken":"at-new","refreshToken":"rt-new","expiresIn":7200},"code":null,"errorCode":null,"errorMessage":null,"traceId":"t"}`)}
 	}
-	svc := New()
+	svc := newRefreshService(t)
 	defer svc.Close()
 	cred := testCredential()
 	next, err := svc.refreshCredential(context.Background(), cred, "", host.call, false)
@@ -330,7 +340,7 @@ func TestRefreshKeepsOldRefreshTokenWhenServerDoesNotRotate(t *testing.T) {
 	host.http = func(req hostRequest) httpResponse {
 		return httpResponse{StatusCode: 200, Body: []byte(`{"success":true,"data":{"accessToken":"at-new","refreshToken":"","expiresIn":7200}}`)}
 	}
-	svc := New()
+	svc := newRefreshService(t)
 	defer svc.Close()
 	cred := testCredential()
 	next, err := svc.refreshCredential(context.Background(), cred, "", host.call, false)
@@ -425,7 +435,7 @@ func TestRefreshEnvelopeErrorMapping(t *testing.T) {
 			host.http = func(req hostRequest) httpResponse {
 				return httpResponse{StatusCode: tc.status, Body: []byte(tc.body)}
 			}
-			svc := New()
+			svc := newRefreshService(t)
 			defer svc.Close()
 			cred := testCredential()
 			_, err := svc.refreshCredential(context.Background(), cred, "", host.call, false)
