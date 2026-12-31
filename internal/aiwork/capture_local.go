@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -92,6 +93,17 @@ func CaptureLocal(siteID string, opts CaptureOptions) (CapturedAccount, error) {
 	if err != nil {
 		return CapturedAccount{}, err
 	}
+	if strings.TrimSpace(expiresAtRaw) == "" {
+		// The desktop stamps the expiry as a JSON number (unix seconds) in
+		// config.json and writes NO EXPIRES_AT key into .env (measured
+		// 2026-12-31); resolveEnvRefs only handles strings.
+		switch v := externalAuth["expires_at"].(type) {
+		case json.Number:
+			expiresAtRaw = v.String()
+		case float64:
+			expiresAtRaw = strconv.FormatInt(int64(v), 10)
+		}
+	}
 	baseURL := firstNonEmpty(stringField(externalAuth, "base_url"), site.AuthBaseURL)
 
 	// A captured state directory must belong to the requested site: a CN base
@@ -105,7 +117,7 @@ func CaptureLocal(siteID string, opts CaptureOptions) (CapturedAccount, error) {
 	expiresAt := parseExpiresAt(expiresAtRaw)
 	if expiresAt.IsZero() {
 		if secs := intField(externalAuth, "expires_in"); secs > 0 {
-			expiresAt = time.Now().UTC().Add(time.Duration(secs) * time.Second)
+			expiresAt = timeNow().UTC().Add(time.Duration(secs) * time.Second)
 		} else {
 			warnings = append(warnings, "expires_at could not be resolved; refresh will be attempted on first use")
 		}

@@ -5,29 +5,51 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 )
 
-// tsSetDesktopTokens rewrites the OAuth triple (canonical + legacy keys) in a
-// fixture desktop .env.
+// tsSetDesktopTokens rewrites the OAuth pair in a fixture desktop state the
+// way the REAL desktop lays it out (measured 2026-12-31): the tokens live in
+// the .env under the fixed AGENTIX keys, while the expiry is stamped ONLY in
+// config.json as a JSON number 鈥?the desktop never writes an EXPIRES_AT key
+// into .env at all.
 func tsSetDesktopTokens(t *testing.T, home string, site Site, access, refresh string, exp time.Time) {
 	t.Helper()
-	path := filepath.Join(home, site.StateDirName, ".env")
-	raw := dsRead(t, path)
-	expVal := strconv.FormatInt(exp.Unix(), 10)
-	merged := mergeDotEnv(raw, map[string]string{
+	dir := filepath.Join(home, site.StateDirName)
+	envPath := filepath.Join(dir, ".env")
+	merged := mergeDotEnv(dsRead(t, envPath), map[string]string{
 		envAccessToken:        access,
 		envAccessTokenLegacy:  access,
 		envRefreshToken:       refresh,
 		envRefreshTokenLegacy: refresh,
-		envExpiresAt:          expVal,
-		envExpiresAtLegacy:    expVal,
 	})
-	if err := os.WriteFile(path, merged, 0o600); err != nil {
+	if err := os.WriteFile(envPath, merged, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfgPath := filepath.Join(dir, "config.json")
+	var cfg map[string]any
+	dec := json.NewDecoder(strings.NewReader(string(dsRead(t, cfgPath))))
+	dec.UseNumber()
+	if err := dec.Decode(&cfg); err != nil {
+		t.Fatalf("fixture config.json is not JSON: %v", err)
+	}
+	aiwork, ok := cfg["aiwork"].(map[string]any)
+	if !ok {
+		t.Fatal("fixture config.json has no aiwork section")
+	}
+	ext, ok := aiwork["external_auth"].(map[string]any)
+	if !ok {
+		t.Fatal("fixture config.json has no aiwork.external_auth section")
+	}
+	ext["expires_at"] = exp.Unix()
+	raw, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfgPath, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -43,7 +65,7 @@ func tsRefreshBodyToken(t *testing.T, body []byte) string {
 }
 
 // Phase A: the desktop rotated more recently and its access token is still
-// fresh — the plugin adopts the pair without any network call.
+// fresh 鈥?the plugin adopts the pair without any network call.
 func TestRefreshAbsorbsNewerDesktopPairWithoutNetwork(t *testing.T) {
 	now := time.Date(2026, 12, 30, 4, 0, 0, 0, time.UTC)
 	defer fixedNow(now)()
@@ -87,7 +109,7 @@ func TestRefreshAbsorbsNewerDesktopPairWithoutNetwork(t *testing.T) {
 }
 
 // Phase A fallback: the desktop pair is newer but its access token already
-// expired — the plugin refreshes over the network using the desktop's
+// expired 鈥?the plugin refreshes over the network using the desktop's
 // refresh token, because its own stored one was invalidated by that rotation.
 func TestRefreshUsesNewerDesktopRefreshTokenWhenAbsorbedPairExpired(t *testing.T) {
 	now := time.Date(2026, 12, 30, 4, 0, 0, 0, time.UTC)
@@ -125,7 +147,7 @@ func TestRefreshUsesNewerDesktopRefreshTokenWhenAbsorbedPairExpired(t *testing.T
 }
 
 // Safety guard: a source holding an OLDER pair means our side rotated last and
-// its write-back failed — the stale pair must never be adopted.
+// its write-back failed 鈥?the stale pair must never be adopted.
 func TestRefreshDoesNotAbsorbStaleDesktopPair(t *testing.T) {
 	now := time.Date(2026, 12, 30, 4, 0, 0, 0, time.UTC)
 	defer fixedNow(now)()
@@ -161,7 +183,7 @@ func TestRefreshDoesNotAbsorbStaleDesktopPair(t *testing.T) {
 	}
 }
 
-// Phase B: the desktop rotates between our capture and the network call — the
+// Phase B: the desktop rotates between our capture and the network call 鈥?the
 // server rejects our refresh token, the sources are re-read once and the
 // newer token wins instead of declaring the login dead.
 func TestRefreshRecoversFromRotationRaceViaDesktopEnv(t *testing.T) {
@@ -258,8 +280,7 @@ func TestSharesLoginWithDesktopDefaults(t *testing.T) {
 }
 
 // A panel-login session is the plugin's OWN grant: AiWork keeps other sessions
-// alive (measured 2026-12-31), so the refresh ignores the desktop entirely —
-// no absorption even when the desktop holds a newer pair, and no write-back
+// alive (measured 2026-12-31), so the refresh ignores the desktop entirely 鈥?// no absorption even when the desktop holds a newer pair, and no write-back
 // that would hijack the desktop's own live login.
 func TestRefreshPanelSessionSkipsDesktopConvergence(t *testing.T) {
 	now := time.Date(2026, 12, 30, 4, 0, 0, 0, time.UTC)

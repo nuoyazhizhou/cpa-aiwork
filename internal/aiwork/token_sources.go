@@ -1,6 +1,8 @@
 package aiwork
 
 import (
+	"encoding/json"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -125,6 +127,18 @@ func (s *Service) readDesktopTokenCandidate(cred Credential, site Site) (tokenCa
 	expiresRaw := resolve("expires_at", envExpiresAt, envExpiresAtLegacy)
 	if refresh == "" || access == "" {
 		return tokenCandidate{}, false
+	}
+	if strings.TrimSpace(expiresRaw) == "" {
+		// The desktop stamps the pair's expiry in config.json as a JSON
+		// NUMBER (external_auth.expires_at, unix seconds) and writes no
+		// EXPIRES_AT key into .env at all (measured 2026-12-31). Without
+		// this fallback every real candidate looked expiry-less and the
+		// recency guard silently rejected absorption forever.
+		if n, ok := snap.ext["expires_at"].(json.Number); ok {
+			expiresRaw = n.String()
+		} else if f, ok := snap.ext["expires_at"].(float64); ok {
+			expiresRaw = strconv.FormatInt(int64(f), 10)
+		}
 	}
 	return tokenCandidate{
 		Source:       tokenSourceDesktop,

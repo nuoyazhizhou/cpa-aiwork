@@ -753,6 +753,7 @@ func buildDesktopSwitchPlan(stateDir string, site Site, cred Credential, bundle 
 		}
 		refName := ""
 		inline := false
+		numExisting := false
 		if existing, ok := target[key]; ok && existing != nil {
 			if text, isString := existing.(string); isString {
 				trimmed := strings.TrimSpace(text)
@@ -764,9 +765,18 @@ func buildDesktopSwitchPlan(stateDir string, site Site, cred Credential, bundle 
 			} else {
 				// Non-string inline value (e.g. numeric expires_at) stays inline.
 				inline = true
+				_, numExisting = existing.(json.Number)
 			}
 		}
 		if inline {
+			// A numeric existing value (the real desktop's expires_at form)
+			// must stay numeric, not become a string.
+			if numExisting {
+				if _, err := strconv.ParseInt(value, 10, 64); err == nil {
+					target[key] = json.Number(value)
+					return
+				}
+			}
 			target[key] = value
 			return
 		}

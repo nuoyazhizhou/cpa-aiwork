@@ -524,11 +524,20 @@ func TestManagementUsageAggregates(t *testing.T) {
 		ov2.TodayCheckedIn != 1 || ov2.TodayUnsupported != 1 || ov2.UniqueModels != 2 || ov2.CNModels != 2 || ov2.OverseasModels != 1 {
 		t.Fatalf("unexpected usage overview: %+v", ov2)
 	}
-	if len(body.Sites) != 2 || len(body.Accounts) != 2 || body.Accounts[0].Quota == nil || body.Accounts[0].DailyStatus.Outcome != "already" || !body.Accounts[0].CheckinSupported {
+	// host.auth.list iterates a map, so account order is nondeterministic —
+	// look accounts up by site instead of position.
+	bySite := map[string]usageAccount{}
+	for _, a := range body.Accounts {
+		bySite[a.Site] = a
+	}
+	cnAcc, okCN := bySite[SiteCN]
+	ovAcc, okOV := bySite[SiteOverseas]
+	if len(body.Sites) != 2 || len(body.Accounts) != 2 || !okCN || !okOV ||
+		cnAcc.Quota == nil || cnAcc.DailyStatus.Outcome != "already" || !cnAcc.CheckinSupported {
 		t.Fatalf("unexpected usage detail: %+v", body)
 	}
-	if body.Accounts[1].CheckinSupported || body.Accounts[1].DailyStatus.Outcome != "unsupported" {
-		t.Fatalf("overseas account must be marked unsupported: %+v", body.Accounts[1])
+	if ovAcc.CheckinSupported || ovAcc.DailyStatus.Outcome != "unsupported" {
+		t.Fatalf("overseas account must be marked unsupported: %+v", ovAcc)
 	}
 	if body.Checkin.Total != 1 || body.Checkin.Done != 1 || body.Checkin.Unsupported != 1 || len(body.Checkin.Records) != 1 {
 		t.Fatalf("unexpected checkin section: %+v", body.Checkin)

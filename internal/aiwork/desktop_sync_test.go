@@ -37,7 +37,6 @@ func TestSyncDesktopTokensWritesRefreshedTokensBack(t *testing.T) {
 	dsWriteState(t, home, site, acct)
 	stateDir := dsStateDir(home, site)
 	envBefore := string(dsRead(t, filepath.Join(stateDir, ".env")))
-	cfgBefore := dsRead(t, filepath.Join(stateDir, "config.json"))
 	authBefore := dsRead(t, filepath.Join(stateDir, "auth.json"))
 
 	exp := time.Date(2026, 12, 30, 18, 0, 0, 0, time.UTC)
@@ -48,8 +47,8 @@ func TestSyncDesktopTokensWritesRefreshedTokensBack(t *testing.T) {
 	if !res.Synced || res.Reason != desktopSyncSynced {
 		t.Fatalf("expected synced write-back, got %+v", res)
 	}
-	if res.ConfigUpdated {
-		t.Fatalf("reference-style config.json must not be rewritten, got %+v", res)
+	if !res.ConfigUpdated {
+		t.Fatalf("the numeric config.json expires_at must be rewritten in place, got %+v", res)
 	}
 	if res.StateDir != stateDir {
 		t.Fatalf("unexpected state dir %q", res.StateDir)
@@ -58,24 +57,20 @@ func TestSyncDesktopTokensWritesRefreshedTokensBack(t *testing.T) {
 	envAfter := string(dsRead(t, filepath.Join(stateDir, ".env")))
 	parsed := parseDotEnv([]byte(envAfter))
 	wantExpires := strconv.FormatInt(exp.Unix(), 10)
-	for _, key := range []string{
-		envAccessToken, envRefreshToken, envExpiresAt,
-		envAccessTokenLegacy, envRefreshTokenLegacy, envExpiresAtLegacy,
-	} {
-		switch key {
-		case envAccessToken, envAccessTokenLegacy:
-			if parsed[key] != "at-new-1" {
-				t.Fatalf("%s = %q, want at-new-1", key, parsed[key])
-			}
-		case envRefreshToken, envRefreshTokenLegacy:
-			if parsed[key] != "rt-new-1" {
-				t.Fatalf("%s = %q, want rt-new-1", key, parsed[key])
-			}
-		case envExpiresAt, envExpiresAtLegacy:
-			if parsed[key] != wantExpires {
-				t.Fatalf("%s = %q, want %s", key, parsed[key], wantExpires)
-			}
+	for _, key := range []string{envAccessToken, envAccessTokenLegacy} {
+		if parsed[key] != "at-new-1" {
+			t.Fatalf("%s = %q, want at-new-1", key, parsed[key])
 		}
+	}
+	for _, key := range []string{envRefreshToken, envRefreshTokenLegacy} {
+		if parsed[key] != "rt-new-1" {
+			t.Fatalf("%s = %q, want rt-new-1", key, parsed[key])
+		}
+	}
+	// A real desktop .env never carries an EXPIRES_AT key: the expiry lives in
+	// config.json as a JSON number and the write-back rewrites it in place.
+	if parsed[envExpiresAt] != "" || parsed[envExpiresAtLegacy] != "" {
+		t.Fatal("write-back must not invent .env EXPIRES_AT keys")
 	}
 	// Unrelated lines, comments, export lines and other secrets stay untouched.
 	for _, keep := range []string{
@@ -96,14 +91,17 @@ func TestSyncDesktopTokensWritesRefreshedTokensBack(t *testing.T) {
 	if strings.Count(envAfter, "\n") != strings.Count(envBefore, "\n") {
 		t.Fatalf("write-back must update lines in place, line count changed")
 	}
-	for _, stale := range []string{"=at-a\n", "=rt-a\n", "=" + dsItoa(acct.ExpiresAt) + "\n"} {
+	for _, stale := range []string{"=at-a\n", "=rt-a\n"} {
 		if strings.Contains(envAfter, stale) {
 			t.Fatalf("stale token value %q still present in .env", stale)
 		}
 	}
-	// config.json / auth.json keep their bytes: only the referenced env changed.
-	if !bytes.Equal(cfgBefore, dsRead(t, filepath.Join(stateDir, "config.json"))) {
-		t.Fatal("reference-style config.json must keep its exact bytes")
+	// config.json: the numeric expires_at was rewritten in place; auth.json is
+	// never touched by the token write-back.
+	extCfg := dsSub(t, dsSub(t, dsReadJSON(t, filepath.Join(stateDir, "config.json")), "aiwork"), "external_auth")
+	gotNum, isNum := extCfg["expires_at"].(float64)
+	if !isNum || strconv.FormatInt(int64(gotNum), 10) != wantExpires {
+		t.Fatalf("config.json expires_at = %v, want %s", extCfg["expires_at"], wantExpires)
 	}
 	if !bytes.Equal(authBefore, dsRead(t, filepath.Join(stateDir, "auth.json"))) {
 		t.Fatal("auth.json must not be touched by the token write-back")
@@ -382,14 +380,18 @@ func TestRefreshWritesTokensBackToDesktop(t *testing.T) {
 			t.Fatalf("%s = %q after refresh, want rotated refresh token", key, env[key])
 		}
 	}
-	for _, key := range []string{envExpiresAt, envExpiresAtLegacy} {
-		if env[key] != wantExpires {
-			t.Fatalf("%s = %q after refresh, want %s", key, env[key], wantExpires)
-		}
+	// The real desktop stamps the expiry as a JSON number in config.json and
+	// never carries an EXPIRES_AT key in .env.
+	if env[envExpiresAt] != "" || env[envExpiresAtLegacy] != "" {
+		t.Fatalf("write-back must not invent .env EXPIRES_AT keys: %q / %q", env[envExpiresAt], env[envExpiresAtLegacy])
 	}
 	// Desktop files are syntactically intact and unrelated keys survived.
 	cfg := dsReadJSON(t, filepath.Join(stateDir, "config.json"))
-	_ = dsSub(t, dsSub(t, cfg, "aiwork"), "external_auth")
+	extCfg := dsSub(t, dsSub(t, cfg, "aiwork"), "external_auth")
+	n, isNum := extCfg["expires_at"].(float64)
+	if !isNum || strconv.FormatInt(int64(n), 10) != wantExpires {
+		t.Fatalf("config.json expires_at = %v after refresh, want %s", extCfg["expires_at"], wantExpires)
+	}
 	mustContain(t, string(dsRead(t, filepath.Join(stateDir, ".env"))), "MCP_SERVER_API_KEY=keep-mcp-token")
 	if view := svc.desktopSyncStatusView(); view["reason"] != desktopSyncSynced || view["synced"] != true {
 		t.Fatalf("status must report the write-back: %v", view)

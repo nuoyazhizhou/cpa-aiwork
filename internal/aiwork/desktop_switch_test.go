@@ -84,7 +84,7 @@ func dsWriteState(t *testing.T, home string, site Site, acct dsAccount) string {
 				"refresh_token":              "${AGENTIX_CONFIG_DTCODER_EXTERNAL_AUTH_REFRESH_TOKEN}",
 				"accept_language":            site.AcceptLanguage,
 				"expires_in":                 7200,
-				"expires_at":                 "${AGENTIX_CONFIG_DTCODER_EXTERNAL_AUTH_EXPIRES_AT}",
+				"expires_at":                 int64(acct.ExpiresAt),
 			},
 			"router_auth": map[string]any{
 				"mode":             "external",
@@ -138,10 +138,8 @@ func dsWriteState(t *testing.T, home string, site Site, acct dsAccount) string {
 		"AGENTIX_CONFIG_AIWORK_EXTERNAL_AUTH_CLIENT_ID=" + acct.ClientID,
 		"AGENTIX_CONFIG_DTCODER_EXTERNAL_AUTH_ACCESS_TOKEN=" + acct.AccessToken,
 		"AGENTIX_CONFIG_DTCODER_EXTERNAL_AUTH_REFRESH_TOKEN=" + acct.RefreshToken,
-		"AGENTIX_CONFIG_DTCODER_EXTERNAL_AUTH_EXPIRES_AT=" + dsItoa(acct.ExpiresAt),
 		"AGENTIX_CONFIG_AIWORK_EXTERNAL_AUTH_ACCESS_TOKEN=" + acct.AccessToken,
 		"AGENTIX_CONFIG_AIWORK_EXTERNAL_AUTH_REFRESH_TOKEN=" + acct.RefreshToken,
-		"AGENTIX_CONFIG_AIWORK_EXTERNAL_AUTH_EXPIRES_AT=" + dsItoa(acct.ExpiresAt),
 		"AGENTIX_CONFIG_MODELS_AIWORK_ROUTER_API_KEY=" + acct.RouterAPIKey,
 		proofVar + "=" + acct.ProofSecret,
 		"AGENTIX_USER_ID=${AGENTIX_CONFIG_AIWORK_EXTERNAL_AUTH_CLIENT_ID}",
@@ -393,9 +391,13 @@ func TestSwitchDesktopCNPreservesEnvAndRoundTrips(t *testing.T) {
 	ext := dsSub(t, aiwork, "external_auth")
 	if ext["access_token"] != "${AGENTIX_CONFIG_DTCODER_EXTERNAL_AUTH_ACCESS_TOKEN}" ||
 		ext["refresh_token"] != "${AGENTIX_CONFIG_DTCODER_EXTERNAL_AUTH_REFRESH_TOKEN}" ||
-		ext["expires_at"] != "${AGENTIX_CONFIG_DTCODER_EXTERNAL_AUTH_EXPIRES_AT}" ||
 		ext["client_id"] != "${AGENTIX_CONFIG_AIWORK_EXTERNAL_AUTH_CLIENT_ID}" {
 		t.Fatalf("token env references must be preserved: %+v", ext)
+	}
+	// The expiry is stamped as a JSON number 鈥?the real desktop's form (no
+	// EXPIRES_AT key exists in .env).
+	if n, ok := ext["expires_at"].(float64); !ok || int64(n) != acctB.ExpiresAt {
+		t.Fatalf("numeric expires_at wrong: %#v", ext["expires_at"])
 	}
 	if ext["base_url"] != site.AuthBaseURL || ext["web_url"] != site.WebURL || ext["accept_language"] != site.AcceptLanguage {
 		t.Fatalf("site fields not updated: %+v", ext)
@@ -441,14 +443,12 @@ func TestSwitchDesktopCNPreservesEnvAndRoundTrips(t *testing.T) {
 	wantEnv := map[string]string{
 		"AGENTIX_CONFIG_DTCODER_EXTERNAL_AUTH_ACCESS_TOKEN":  "at-b-refreshed",
 		"AGENTIX_CONFIG_DTCODER_EXTERNAL_AUTH_REFRESH_TOKEN": "rt-b-refreshed",
-		"AGENTIX_CONFIG_DTCODER_EXTERNAL_AUTH_EXPIRES_AT":    "1798614489",
 		"AGENTIX_CONFIG_AIWORK_EXTERNAL_AUTH_CLIENT_ID":      acctB.ClientID,
 		"AGENTIX_CONFIG_MODELS_AIWORK_ROUTER_API_KEY":        "rk-b-refreshed",
 		proofVarB: acctB.ProofSecret,
 		// Legacy alias keys already present in .env are kept in sync.
 		"AGENTIX_CONFIG_AIWORK_EXTERNAL_AUTH_ACCESS_TOKEN":  "at-b-refreshed",
 		"AGENTIX_CONFIG_AIWORK_EXTERNAL_AUTH_REFRESH_TOKEN": "rt-b-refreshed",
-		"AGENTIX_CONFIG_AIWORK_EXTERNAL_AUTH_EXPIRES_AT":    "1798614489",
 	}
 	for key, want := range wantEnv {
 		if env[key] != want {
@@ -673,7 +673,7 @@ func TestSwitchDesktopInlineTokenStyleAndDryRun(t *testing.T) {
 	if ext["access_token"] != acctB.AccessToken || ext["refresh_token"] != acctB.RefreshToken || ext["client_id"] != acctB.ClientID {
 		t.Fatalf("inline token style must stay inline: %+v", ext)
 	}
-	if ext["expires_at"] != dsItoa(acctB.ExpiresAt) {
+	if n, ok := ext["expires_at"].(float64); !ok || int64(n) != acctB.ExpiresAt {
 		t.Fatalf("inline expires_at wrong: %#v", ext["expires_at"])
 	}
 	routerModel := dsSub(t, dsSub(t, cfg, "models"), "aiwork-router")
@@ -1093,7 +1093,7 @@ func TestSwitchDesktopRejectsIncompleteBundle(t *testing.T) {
 		mutate func(cred *Credential)
 		code   string
 	}{
-		// Note: a nil bundle no longer fails — switchDesktop synthesizes the
+		// Note: a nil bundle no longer fails 閳?switchDesktop synthesizes the
 		// login state (TestSwitchDesktopSynthesizesBundleForDeviceCodeLogin).
 		// active_login / login_provenance / identity_proof_secret are optional
 		// since v0.3.7: the current desktop build leaves them empty.
@@ -1240,12 +1240,17 @@ func TestSwitchDesktopSynthesizesBundleForDeviceCodeLogin(t *testing.T) {
 		"AGENTIX_CONFIG_AIWORK_EXTERNAL_AUTH_CLIENT_ID":      acctB.ClientID,
 		"AGENTIX_CONFIG_DTCODER_EXTERNAL_AUTH_ACCESS_TOKEN":  "at-synthetic",
 		"AGENTIX_CONFIG_DTCODER_EXTERNAL_AUTH_REFRESH_TOKEN": "rt-synthetic",
-		"AGENTIX_CONFIG_DTCODER_EXTERNAL_AUTH_EXPIRES_AT":    "1798614489",
 		"AGENTIX_CONFIG_MODELS_AIWORK_ROUTER_API_KEY":        "rk-synthetic",
 	} {
 		if env[key] != want {
 			t.Fatalf(".env %s: want %q got %q", key, want, env[key])
 		}
+	}
+	if env["AGENTIX_CONFIG_DTCODER_EXTERNAL_AUTH_EXPIRES_AT"] != "" || env["AGENTIX_CONFIG_AIWORK_EXTERNAL_AUTH_EXPIRES_AT"] != "" {
+		t.Fatal("the desktop .env carries no EXPIRES_AT key; expiry lives in config.json")
+	}
+	if n, ok := dsSub(t, aiwork, "external_auth")["expires_at"].(float64); !ok || int64(n) != 1798614489 {
+		t.Fatalf("config.json expires_at: want 1798614489 got %#v", n)
 	}
 	if env[proofVarA] != acctA.ProofSecret {
 		t.Fatal("previously stored identity proof key should not be destroyed")
