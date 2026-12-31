@@ -1284,6 +1284,37 @@ func TestSynthesizeDesktopBundleWithoutTemplate(t *testing.T) {
 	}
 }
 
+// TestStopScriptCoversInstallRoots: the stop script must kill helper
+// processes (tray/crashpad/updater/CLI gateway) living under the site's
+// install roots, not only the two exact executables, and must stay
+// site-scoped so the other site's desktop is never touched.
+func TestStopScriptCoversInstallRoots(t *testing.T) {
+	site, _ := SelectSite(SiteCN)
+	appData := `C:\Users\u\AppData\Roaming`
+	script := stopScript(site, appData)
+
+	if !strings.Contains(script, `C:\Program Files\AiWorkCN\AiWorkDesktop.exe`) {
+		t.Fatalf("script must target the exact desktop exe:\n%s", script)
+	}
+	if !strings.Contains(script, `C:\Program Files\AiWorkCN`) {
+		t.Fatalf("script must sweep the desktop install dir:\n%s", script)
+	}
+	progDir := strings.ToLower(filepath.Dir(filepath.Join(appData, filepath.FromSlash(site.CLIExe))))
+	if !strings.Contains(script, progDir) {
+		t.Fatalf("script must sweep the state-dir program dir %s:\n%s", progDir, script)
+	}
+	// The sweep must not match the other site's install roots.
+	other, _ := SelectSite(SiteOverseas)
+	otherProg := strings.ToLower(filepath.Dir(filepath.Join(appData, filepath.FromSlash(other.CLIExe))))
+	if strings.Contains(strings.ToLower(script), strings.ToLower(other.DesktopExe)) ||
+		strings.Contains(strings.ToLower(script), otherProg) {
+		t.Fatalf("script must stay scoped to the CN site:\n%s", script)
+	}
+	if !strings.Contains(script, "Test-Match") || !strings.Contains(script, "Start-Sleep -Milliseconds 1500") {
+		t.Fatalf("script must include the match helper and the single-instance grace:\n%s", script)
+	}
+}
+
 // TestDesktopSwitchPlanCreatesCompleteRouterAuth: the worker daemon validates
 // aiwork.router_auth strictly and exits with code 2 ("missing field `mode`")
 // on an incomplete section, so a plan that creates the section from scratch

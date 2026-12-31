@@ -77,31 +77,74 @@ func desktopExePaths(site Site, appDataDir string) []string {
 	return paths
 }
 
-// Stop terminates only processes whose full ExecutablePath matches the target
-// desktop/CLI binaries for the selected site (never a same-named binary from
-// the other site).
+// desktopProcessRoots returns the directories whose processes belong to the
+// selected site's desktop install: the desktop install dir and the state-dir
+// program dir (desktop tray/crashpad/update helpers and the CLI gateway live
+// there but are not the two exact executables).
+func desktopProcessRoots(site Site, appDataDir string) []string {
+	var roots []string
+	if dir := filepath.Dir(site.DesktopExe); strings.TrimSpace(dir) != "" {
+		roots = append(roots, strings.ToLower(dir))
+	}
+	if strings.TrimSpace(appDataDir) != "" && strings.TrimSpace(site.CLIExe) != "" {
+		rel := strings.ReplaceAll(site.CLIExe, `\`, "/")
+		progDir := filepath.Dir(filepath.Join(appDataDir, filepath.FromSlash(rel)))
+		roots = append(roots, strings.ToLower(progDir))
+	}
+	return roots
+}
+
+// stopScript builds the PowerShell used by realDesktopProcesses.Stop: kill
+// every process whose executable path is one of the exact targets or lives
+// under one of the site's install roots, then poll until none remain (max
+// 15s), then a short grace period so the OS releases the desktop's
+// single-instance lock before the switch starts the new instance.
+func stopScript(site Site, appDataDir string) string {
+	exact := desktopExePaths(site, appDataDir)
+	roots := desktopProcessRoots(site, appDataDir)
+	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
+	list := func(items []string) string {
+		quoted := make([]string, 0, len(items))
+		for _, p := range items {
+			quoted = append(quoted, quote(p))
+		}
+		return strings.Join(quoted, ", ")
+	}
+	return fmt.Sprintf(`$targets = @(%s)
+$roots = @(%s)
+function Test-Match([string]$p) {
+  if (-not $p) { return $false }
+  if ($targets -contains $p) { return $true }
+  $lp = $p.ToLower()
+  foreach ($r in $roots) { if ($r -and $lp.StartsWith($r + '\')) { return $true } }
+  return $false
+}
+function Get-Matched { Get-CimInstance Win32_Process | Where-Object { Test-Match $_.ExecutablePath } }
+$stopped = @()
+Get-Matched | ForEach-Object {
+  try { Stop-Process -Id $_.ProcessId -Force -ErrorAction Stop; $stopped += $_.ExecutablePath } catch {}
+}
+$deadline = (Get-Date).AddSeconds(15)
+while ((Get-Date) -lt $deadline) {
+  $left = @(Get-Matched)
+  if ($left.Count -eq 0) { break }
+  $left | ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } catch {} }
+  Start-Sleep -Milliseconds 500
+}
+Start-Sleep -Milliseconds 1500
+$stopped -join [Environment]::NewLine
+`, list(exact), list(roots))
+}
+
+// Stop terminates every process belonging to the selected site's desktop
+// install (exact executables plus helper processes under the install roots),
+// waits until none remain, and leaves a short grace period so the next Start
+// does not race the previous instance's single-instance lock.
 func (realDesktopProcesses) Stop(site Site, appDataDir string) ([]string, error) {
 	if runtime.GOOS != "windows" {
 		return nil, errors.New("desktop process control is only supported on Windows")
 	}
-	targets := desktopExePaths(site, appDataDir)
-	quoted := make([]string, 0, len(targets))
-	for _, p := range targets {
-		quoted = append(quoted, "'"+strings.ReplaceAll(p, "'", "''")+"'")
-	}
-	script := fmt.Sprintf(`$targets = @(%s)
-$stopped = @()
-Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and ($targets -contains $_.ExecutablePath) } | ForEach-Object {
-  $proc = $_
-  try {
-    Stop-Process -Id $proc.ProcessId -Force -ErrorAction Stop
-    Wait-Process -Id $proc.ProcessId -Timeout 5 -ErrorAction SilentlyContinue
-    $stopped += $proc.ExecutablePath
-  } catch {}
-}
-$stopped -join [Environment]::NewLine
-`, strings.Join(quoted, ", "))
-	cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script)
+	cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", stopScript(site, appDataDir))
 	out, err := cmd.Output()
 	if err != nil {
 		var exitErr *exec.ExitError
@@ -119,7 +162,26 @@ $stopped -join [Environment]::NewLine
 	return stopped, nil
 }
 
-// Start launches the desktop executable without waiting for it to exit.
+// desktopExeRunning reports whether any process with the exact executable
+// path is currently alive.
+func desktopExeRunning(exe string) bool {
+	if runtime.GOOS != "windows" {
+		return false
+	}
+	quoted := "'" + strings.ReplaceAll(exe, "'", "''") + "'"
+	script := fmt.Sprintf(`(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq %s } | Measure-Object).Count`, quoted)
+	out, err := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script).Output()
+	if err != nil {
+		return false
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(string(out)))
+	return err == nil && n > 0
+}
+
+// Start launches the desktop executable without waiting for it to exit. If
+// the app exits immediately (typically the previous instance's
+// single-instance lock was still being released), it retries once after a
+// short delay instead of leaving the user with a dead desktop.
 func (realDesktopProcesses) Start(site Site, appDataDir string) (string, error) {
 	exe := site.DesktopExe
 	if _, err := os.Stat(exe); err != nil {
@@ -128,13 +190,50 @@ func (realDesktopProcesses) Start(site Site, appDataDir string) (string, error) 
 		}
 		return "", err
 	}
-	cmd := exec.Command(exe)
-	cmd.Dir = filepath.Dir(exe)
-	if err := cmd.Start(); err != nil {
+	launch := func() (<-chan struct{}, error) {
+		cmd := exec.Command(exe)
+		cmd.Dir = filepath.Dir(exe)
+		if err := cmd.Start(); err != nil {
+			return nil, err
+		}
+		exited := make(chan struct{})
+		go func() {
+			_ = cmd.Wait()
+			close(exited)
+		}()
+		return exited, nil
+	}
+	waitAlive := func(exited <-chan struct{}) bool {
+		select {
+		case <-exited:
+			return false
+		case <-time.After(6 * time.Second):
+			return true
+		}
+	}
+	if desktopExeRunning(exe) {
+		// A desktop instance is already up (e.g. the user reopened it); do
+		// not start a second one — that only produces the "another instance"
+		// dialog.
+		return exe, nil
+	}
+	exited, err := launch()
+	if err != nil {
 		return "", err
 	}
-	go func() { _ = cmd.Wait() }()
-	return exe, nil
+	if waitAlive(exited) {
+		return exe, nil
+	}
+	// Died within 6s: give the lock a moment, then retry once.
+	time.Sleep(3 * time.Second)
+	exited, err = launch()
+	if err != nil {
+		return "", err
+	}
+	if waitAlive(exited) {
+		return exe, nil
+	}
+	return "", fmt.Errorf("desktop exited immediately after launch: %s", exe)
 }
 
 // SwitchRecoveryResult summarises one startup/recovery journal scan.
