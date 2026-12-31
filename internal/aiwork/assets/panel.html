@@ -5910,35 +5910,35 @@
       actions.appendChild(qBtn);
 
       if (isCheckinUnsupported(acc)) {
+        // 海外站点没有签到活动：用提示替代签到按钮，但续期/桌面端仍然可用。
         const hint = document.createElement("span");
         hint.className = "cred-actions-hint";
         hint.textContent = "无签到";
         hint.title = "海外站点暂无签到功能";
         actions.appendChild(hint);
-        return actions;
-      }
-
-      const dBtn = document.createElement("button");
-      dBtn.type = "button";
-      dBtn.className = "btn " + (completedToday ? "btn-secondary" : "btn-primary") + " btn-card-action";
-      const dBusy = busyKeys.has("d:" + id);
-      if (dBusy) {
-        setButtonContent(dBtn, true, "...", "...");
-      } else if (completedToday) {
-        dBtn.textContent = "已签到";
       } else {
-        dBtn.textContent = "签到";
+        const dBtn = document.createElement("button");
+        dBtn.type = "button";
+        dBtn.className = "btn " + (completedToday ? "btn-secondary" : "btn-primary") + " btn-card-action";
+        const dBusy = busyKeys.has("d:" + id);
+        if (dBusy) {
+          setButtonContent(dBtn, true, "...", "...");
+        } else if (completedToday) {
+          dBtn.textContent = "已签到";
+        } else {
+          dBtn.textContent = "签到";
+        }
+        const dailyUnavailable = acc.disabled || completedToday || dBusy;
+        if (!dailyUnavailable) dBtn.className += " account-action-ready";
+        dBtn.disabled = dailyUnavailable || accountActionsLocked();
+        if (completedToday) dBtn.title = "今日已完成，无需重复操作";
+        else dBtn.title = "立即为该账号提交今日签到";
+        dBtn.onclick = (e) => {
+          e.stopPropagation();
+          runSingleDaily(acc);
+        };
+        actions.appendChild(dBtn);
       }
-      const dailyUnavailable = acc.disabled || completedToday || dBusy;
-      if (!dailyUnavailable) dBtn.className += " account-action-ready";
-      dBtn.disabled = dailyUnavailable || accountActionsLocked();
-      if (completedToday) dBtn.title = "今日已完成，无需重复操作";
-      else dBtn.title = "立即为该账号提交今日签到";
-      dBtn.onclick = (e) => {
-        e.stopPropagation();
-        runSingleDaily(acc);
-      };
-      actions.appendChild(dBtn);
 
       const rBtn = document.createElement("button");
       rBtn.type = "button";
