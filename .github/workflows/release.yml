@@ -1,0 +1,137 @@
+# Release pipeline for the cpa-aiwork CLIProxyAPI plugin.
+#
+# Triggered by pushing a tag like v0.3.4. Builds the c-shared plugin for
+# five targets, packages each into the plugin-store layout
+#   cpa-aiwork_<version>_<goos>_<goarch>.zip   (library at zip root)
+# plus a sha256 checksums.txt, and publishes a GitHub release. The plugin
+# store (GET /plugin-store) installs from the latest release assets.
+
+name: Release Plugin
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.goos }}/${{ matrix.goarch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            goos: windows
+            goarch: amd64
+            ext: dll
+            cc: gcc
+            zip: system-tar
+          - runner: ubuntu-latest
+            goos: linux
+            goarch: amd64
+            ext: so
+            cc: gcc
+            zip: zip
+          - runner: ubuntu-latest
+            goos: linux
+            goarch: arm64
+            ext: so
+            cc: aarch64-linux-gnu-gcc
+            apt: gcc-aarch64-linux-gnu
+            zip: zip
+          - runner: macos-latest
+            goos: darwin
+            goarch: arm64
+            ext: dylib
+            cc: "clang -arch arm64"
+            zip: zip
+          - runner: macos-latest
+            goos: darwin
+            goarch: amd64
+            ext: dylib
+            cc: "clang -arch x86_64"
+            zip: zip
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Install cross toolchain (linux/arm64)
+        if: matrix.apt != ''
+        run: sudo apt-get update && sudo apt-get install -y ${{ matrix.apt }}
+
+      - name: Verify tag matches VERSION
+        shell: bash
+        run: |
+          file_version="$(tr -d '[:space:]' < internal/aiwork/VERSION)"
+          tag_version="${GITHUB_REF_NAME#v}"
+          if [ "$file_version" != "$tag_version" ]; then
+            echo "::error::tag v$tag_version does not match VERSION $file_version"
+            exit 1
+          fi
+
+      - name: Build
+        shell: bash
+        run: |
+          CGO_ENABLED=1 CC="${{ matrix.cc }}" GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} \
+            go build -trimpath -buildmode=c-shared -o "dist/cpa-aiwork.${{ matrix.ext }}" ./cmd/cpa-aiwork
+
+      - name: Package
+        shell: bash
+        env:
+          MATRIX_GOOS: ${{ matrix.goos }}
+          MATRIX_GOARCH: ${{ matrix.goarch }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          name="cpa-aiwork_${version}_${MATRIX_GOOS}_${MATRIX_GOARCH}"
+          mkdir -p pkg
+          cp "dist/cpa-aiwork.${{ matrix.ext }}" "pkg/cpa-aiwork.${{ matrix.ext }}"
+          if [ "${{ matrix.zip }}" = "system-tar" ]; then
+            # Windows runners have no zip(1) in Git Bash; bsdtar -a writes a real zip.
+            /c/Windows/System32/tar.exe -a -cf "${name}.zip" -C pkg "cpa-aiwork.${{ matrix.ext }}"
+          else
+            (cd pkg && zip -q "../${name}.zip" "cpa-aiwork.${{ matrix.ext }}")
+          fi
+          sha256sum "${name}.zip" > "${name}.sha256"
+          unzip -l "${name}.zip" 2>/dev/null || /c/Windows/System32/tar.exe -tf "${name}.zip"
+          ls -la
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: |
+            cpa-aiwork_*.zip
+            cpa-aiwork_*.sha256
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: dist
+
+      - name: Merge checksums.txt
+        run: |
+          cd dist
+          cat *.sha256 > checksums.txt
+          rm -f *.sha256
+          cat checksums.txt
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.zip
+            dist/checksums.txt
+          generate_release_notes: true

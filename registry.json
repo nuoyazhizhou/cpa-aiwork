@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "plugins": [
+    {
+      "id": "cpa-aiwork",
+      "name": "CPA AiWork",
+      "description": "AiWork (DTCoder) provider plugin for CLIProxyAPI: device-code browser login with token, router-key and auth-pool validation, CN and Overseas site login capture, OAuth token rotation, OpenAI-compatible gateway forwarding, quota snapshots, daily jittered auto check-in scheduling (CN site; Overseas has no check-in), profile backfill (nickname/email/phone hints from user/me), JSON account transfer, and a WorkBuddy-style control panel.",
+      "author": "nuoyazhizhou",
+      "version": "0.3.4",
+      "repository": "https://github.com/nuoyazhizhou/cpa-aiwork",
+      "homepage": "https://github.com/nuoyazhizhou/cpa-aiwork",
+      "license": "MIT",
+      "tags": [
+        "aiwork",
+        "dtcoder",
+        "provider",
+        "oauth",
+        "cliproxyapi"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,4192 @@
+<!doctype html>
+<html lang="zh-CN" translate="no" class="notranslate">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="google" content="notranslate">
+  <title>CPA AiWork 控制台</title>
+<!--WORKBUDDY_STYLE-->
+  <style>
+    /* ==========================================================================
+       AiWork Panel Extensions (reuses the cpa-workbuddy design system above)
+       ========================================================================== */
+    .cred-actions {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      row-gap: 5px;
+    }
+    .cred-actions-hint {
+      align-self: center;
+      font-size: 11px;
+      color: var(--wb-text-muted, #8a8f99);
+      border: 1px dashed var(--wb-border-color, #d5d9e0);
+      border-radius: 6px;
+      padding: 2px 8px;
+      white-space: nowrap;
+    }
+    .config-select-input {
+      width: 196px;
+      text-align: left;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .modal.modal-login {
+      width: min(560px, 100%);
+      max-height: 88vh;
+    }
+    .login-site-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .login-flow-box {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      background: var(--bg-secondary);
+    }
+    .login-step-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .login-step-text {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .login-link-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .login-link-row .cp-input {
+      flex: 1 1 220px;
+      min-width: 0;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .login-open-link {
+      display: inline-flex;
+      align-items: center;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      background: var(--bg-secondary);
+      white-space: nowrap;
+    }
+    .login-code-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .login-code-label {
+      font-size: 12px;
+      color: var(--text-tertiary);
+    }
+    .login-code {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--text-primary);
+    }
+    .login-remain {
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+    }
+    .login-result-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+      border-radius: 12px;
+      border: 1px solid color-mix(in srgb, var(--viz-success) 32%, var(--border-color));
+      background: color-mix(in srgb, var(--viz-success) 8%, transparent);
+    }
+    .login-result-box.is-warn {
+      border-color: color-mix(in srgb, var(--warning-color) 36%, var(--border-color));
+      background: var(--warning-bg);
+    }
+    .login-result-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 650;
+      color: var(--text-primary);
+      overflow-wrap: anywhere;
+    }
+    .login-result-flags {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .login-result-warnings {
+      font-size: 12px;
+      color: var(--warning-text);
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+    .login-capture-section {
+      border-top: 1px dashed var(--border-color);
+      padding-top: 12px;
+      margin-top: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .login-capture-title {
+      font-size: 12.5px;
+      font-weight: 650;
+      color: var(--text-primary);
+    }
+    .login-capture-desc {
+      margin: 0;
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      line-height: 1.5;
+    }
+    .login-capture-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .login-capture-result {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      overflow-wrap: anywhere;
+    }
+    .bundle-export-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+    .model-catalog-cell {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.55;
+    }
+    .readonly-info-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      min-width: 0;
+    }
+    .readonly-info-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .readonly-info-key {
+      color: var(--text-tertiary);
+      min-width: 96px;
+      flex-shrink: 0;
+    }
+    .readonly-info-val {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .desktop-action-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .search-box input,
+    .models-search-box input {
+      min-width: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-backdrop" aria-hidden="true">
+    <div class="ambient-wash"></div>
+    <div class="ambient-grid"></div>
+  </div>
+
+  <div id="toastRoot" class="toast-root" aria-live="polite"></div>
+
+  <div class="page-shell">
+    <!-- ======================================================================
+         Compact Editorial Masthead + Unified Navigation Dock
+         ====================================================================== -->
+    <header class="masthead">
+      <div class="masthead-top">
+        <div class="masthead-title-block">
+          <div class="title-line">
+            <h1 class="page-title">AiWork 控制面板</h1>
+            <span id="pluginVersion" class="version-pill">v--</span>
+          </div>
+          <p id="headerMeta" class="page-meta">
+            <span class="meta-muted">等待连接 CPA 管理接口</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="nav-dock">
+        <nav id="tabsStrip" class="tabs-strip" aria-label="控制台导航">
+          <span id="tabIndicator" class="tab-indicator" aria-hidden="true"></span>
+          <button type="button" class="tab active" data-tab="overview" onclick="switchTab('overview')">
+            <svg class="icon tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+              <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+              <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+              <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+            </svg>
+            <span>概览与凭证</span>
+            <span id="tabCountOverview" class="tab-count">0</span>
+          </button>
+          <button type="button" class="tab" data-tab="usage" onclick="switchTab('usage')">
+            <svg class="icon tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="20" x2="18" y2="10"/>
+              <line x1="12" y1="20" x2="12" y2="4"/>
+              <line x1="6" y1="20" x2="6" y2="14"/>
+            </svg>
+            <span>用量与积分统计</span>
+          </button>
+          <button type="button" class="tab" data-tab="config" onclick="switchTab('config')">
+            <svg class="icon tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+            <span>模型与调度配置</span>
+            <span id="configTabDirtyDot" class="tab-dirty-dot" hidden aria-label="有未保存更改"></span>
+          </button>
+        </nav>
+
+        <div class="dock-utilities">
+          <button type="button" id="btnLoginOpen" class="btn btn-primary btn-sm" onclick="openLoginModal()" title="通过浏览器 OAuth 设备码登录新的 AiWork 账号，支持逐次添加多个账号">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+              <circle cx="8.5" cy="7" r="4"/>
+              <line x1="20" y1="8" x2="20" y2="14"/>
+              <line x1="23" y1="11" x2="17" y2="11"/>
+            </svg>
+            <span>登录</span>
+          </button>
+          <button type="button" id="btnRefreshStatus" class="btn btn-secondary btn-sm" onclick="refreshPanelStatus()" title="刷新全部账号配额、今日签到状态与调度状态" disabled>
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="23 4 23 10 17 10"/>
+              <polyline points="1 20 1 14 7 14"/>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+            </svg>
+            <span>刷新</span>
+          </button>
+          <button type="button" id="scheduleStatusBadge" class="schedule-pill active" onclick="switchTab('config')" title="点击进入配置中心">
+            <span class="schedule-dot" aria-hidden="true"></span>
+            <span id="scheduleStatusText">自动调度</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openKeyModal()" title="配置 CPA Management Key">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+            </svg>
+            <span>密钥</span>
+          </button>
+          <button type="button" id="btnAccountMask" class="btn btn-secondary btn-sm" onclick="toggleAccountMasking()" aria-pressed="true" title="切换账号名称脱敏显示">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+              <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+              <line x1="1" y1="1" x2="23" y2="23"/>
+            </svg>
+            <span>脱敏</span>
+          </button>
+          <button type="button" id="btnThemeToggle" class="btn btn-secondary btn-sm" onclick="toggleTheme()" title="切换暖白 / 纯白 / 暗色主题">
+            <span id="themeIconWrap" aria-hidden="true"></span>
+            <span id="themeLabel">暖白</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ======================================================================
+         Animated Main Tab Stage
+         ====================================================================== -->
+    <div id="pageStage" class="page-transition">
+      <!-- ====================================================================
+           Tab 1: Overview & Credentials
+           ==================================================================== -->
+      <section id="panelOverview" class="tab-panel">
+        <div class="overview-strip">
+          <div class="strip-hero">
+            <div class="strip-eyebrow">
+              <span>REMAINING CREDITS · 剩余总积分</span>
+              <span id="valCreditsPct">--%</span>
+            </div>
+            <div class="strip-hero-value-row">
+              <div id="valTotalCredits" class="strip-hero-figure">--</div>
+              <span class="strip-hero-unit">积分</span>
+            </div>
+            <div class="ratio-bar" aria-hidden="true">
+              <span id="overviewRatioRemain" class="ratio-seg-remain" style="width:0%"></span>
+              <span id="overviewRatioUsed" class="ratio-seg-used" style="width:0%"></span>
+            </div>
+            <div id="valCreditsDesc" class="strip-hero-meta">总额度 --</div>
+          </div>
+
+          <div class="strip-cells">
+            <div class="strip-cell">
+              <div class="cell-label">
+                <span>凭证池状态</span>
+                <span class="cell-accent-bar" style="--cell-accent: var(--primary-color)"></span>
+              </div>
+              <div id="valTotalCreds" class="cell-value">--</div>
+              <div id="vaultPulse" class="vault-pulse" aria-hidden="true">
+                <span class="pulse-idle-line"></span>
+              </div>
+              <div id="valTotalDesc" class="cell-desc">等待加载</div>
+            </div>
+
+            <div class="strip-cell">
+              <div class="cell-label">
+                <span>今日签到</span>
+                <span class="cell-accent-bar" style="--cell-accent: var(--amber-color)"></span>
+              </div>
+              <div id="valDailyDone" class="cell-value">--</div>
+              <div class="cell-inline-actions">
+                <button type="button" id="btnCheckinCn" class="btn btn-secondary btn-xs" onclick="runBatch('国内一键签到', 'aiwork-cn')" disabled>
+                  <span>国内签到</span>
+                </button>
+                <button type="button" id="btnCheckinOverseas" class="btn btn-secondary btn-xs" onclick="runBatch('海外一键签到', 'aiwork-overseas')" disabled>
+                  <span>海外签到</span>
+                </button>
+              </div>
+              <div id="valDailyDesc" class="cell-desc">待检测</div>
+            </div>
+
+            <div class="strip-cell clickable" role="button" tabindex="0" onclick="switchTab('config')" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); switchTab('config'); }" title="点击进入调度配置">
+              <div class="cell-label">
+                <span>每日自动调度 (±3h)</span>
+                <span class="cell-accent-bar" style="--cell-accent: var(--viz-success)"></span>
+              </div>
+              <div id="valNextRun" class="cell-value cell-value-sm">--</div>
+              <div id="valScheduleHint" class="cell-desc">基准 09:00 · 点击配置 →</div>
+              <div id="valLastRun" class="cell-desc">尚无执行记录</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="prefixWarningBanner" class="inline-banner" hidden>
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+            <line x1="12" y1="9" x2="12" y2="13"/>
+            <line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+          <span>当前国内 <code>aw-cn/</code> 与海外 <code>aw-ai/</code> 模型前缀均已关闭，同名模型将在两端账号间共同调度。</span>
+        </div>
+
+        <!-- Workbench Toolbar -->
+        <div class="workbench-bar">
+          <div class="workbench-left">
+            <div id="siteSegmented" class="segmented" role="tablist" aria-label="按站点筛选">
+              <span class="segment-indicator" aria-hidden="true"></span>
+              <button type="button" class="segment active" data-site="all" onclick="selectSiteFilter('all')" role="tab" aria-selected="true">
+                <span>全部</span>
+                <span id="siteCntAll" class="segment-count">0</span>
+              </button>
+              <button type="button" class="segment" data-site="aiwork-cn" onclick="selectSiteFilter('aiwork-cn')" role="tab" aria-selected="false">
+                <span>国内</span>
+                <span id="siteCntCn" class="segment-count">0</span>
+              </button>
+              <button type="button" class="segment" data-site="aiwork-overseas" onclick="selectSiteFilter('aiwork-overseas')" role="tab" aria-selected="false">
+                <span>海外</span>
+                <span id="siteCntIntl" class="segment-count">0</span>
+              </button>
+            </div>
+
+            <form class="search-box" role="search" autocomplete="off" onsubmit="event.preventDefault()">
+              <svg class="icon icon-sm search-box-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <input type="search" id="accountSearchInput" name="account-filter" placeholder="搜索账号、UID 或备注..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="搜索账号" data-form-type="other" data-lpignore="true" data-1p-ignore="true" oninput="onAccountSearchInput()">
+              <button type="button" id="btnClearAccountSearch" class="search-clear" hidden onclick="clearAccountSearch()" aria-label="清除搜索">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18"/>
+                  <line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+              </button>
+            </form>
+          </div>
+
+          <div class="workbench-right">
+            <div id="viewSegmented" class="segmented" role="tablist" aria-label="视图模式">
+              <span class="segment-indicator" aria-hidden="true"></span>
+              <button type="button" class="segment active" data-view="cards" onclick="selectViewMode('cards')" role="tab" aria-selected="true" title="卡片网格视图">
+                <span>卡片</span>
+              </button>
+              <button type="button" class="segment" data-view="list" onclick="selectViewMode('list')" role="tab" aria-selected="false" title="紧凑列表视图">
+                <span>列表</span>
+              </button>
+            </div>
+
+            <button type="button" id="btnTransferSelectAll" class="btn btn-secondary" onclick="toggleDashboardTransferSelectAll()" disabled>
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 11 12 14 22 4"/>
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+              </svg>
+              <span>全选</span>
+            </button>
+            <button type="button" id="btnTransferExport" class="btn btn-secondary" onclick="exportSelectedAccounts()" title="导出选中账号为 JSON（默认不含桌面态）" disabled>
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span>导出</span>
+            </button>
+            <button type="button" id="btnTransferImport" class="btn btn-secondary" onclick="el('transferImportFile').click()" title="从 JSON 文件导入账号">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+              <span>导入</span>
+            </button>
+            <input id="transferImportFile" type="file" accept="application/json,.json" hidden onchange="importAccountsFromFile(event)">
+
+            <button type="button" id="btnRefreshAll" class="btn btn-primary" onclick="refreshAllAccounts()" title="刷新全部账号配额与今日签到状态" disabled>
+              <span>刷新配额</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="credentials-wrapper">
+          <div id="credentialsLoadingOverlay" class="credentials-loading-overlay" hidden aria-live="polite">
+            <div class="credentials-loading-card">
+              <div class="loading-emblem" aria-hidden="true">
+                <svg class="icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+                </svg>
+              </div>
+              <div>
+                <div class="quota-loading-title">正在刷新全局配额</div>
+                <div class="quota-loading-desc">正在向 AiWork 服务探测最新积分与今日签到状态</div>
+              </div>
+              <div class="quota-loading-bar">
+                <div class="quota-loading-bar-fill"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="credentialsStage" class="slide-stage">
+            <div id="credentialsContainer" class="credentials-grid">
+              <div class="empty-state">加载中...</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           Tab 2: Usage & Credits Statistics
+           ==================================================================== -->
+      <section id="panelUsage" class="tab-panel" hidden>
+        <div class="overview-strip">
+          <div class="strip-hero">
+            <div class="strip-eyebrow">
+              <span>CREDITS POOL · 剩余积分总计</span>
+              <span id="usageCreditsPct">--%</span>
+            </div>
+            <div class="strip-hero-value-row">
+              <div id="usageValCredits" class="strip-hero-figure">--</div>
+              <span class="strip-hero-unit">积分</span>
+            </div>
+            <div class="ratio-bar" aria-hidden="true">
+              <span id="usageRatioRemain" class="ratio-seg-remain" style="width:0%"></span>
+              <span id="usageRatioUsed" class="ratio-seg-used" style="width:0%"></span>
+            </div>
+            <div id="usageValCreditsDesc" class="strip-hero-meta">已用 -- / 总计 --</div>
+          </div>
+
+          <div class="strip-cells">
+            <div class="strip-cell">
+              <div class="cell-label">
+                <span>凭证规模</span>
+                <span class="cell-accent-bar" style="--cell-accent: var(--primary-color)"></span>
+              </div>
+              <div id="usageValAccounts" class="cell-value">--</div>
+              <div id="usageValAccountsDesc" class="cell-desc">活跃 / 总数</div>
+            </div>
+
+            <div class="strip-cell">
+              <div class="cell-label">
+                <span>今日签到</span>
+                <span class="cell-accent-bar" style="--cell-accent: var(--amber-color)"></span>
+              </div>
+              <div id="usageValCheckin" class="cell-value">--</div>
+              <div id="usageValCheckinDesc" class="cell-desc">已签 / 总数</div>
+            </div>
+
+            <div class="strip-cell">
+              <div class="cell-label">
+                <span>模型目录</span>
+                <span class="cell-accent-bar" style="--cell-accent: var(--viz-success)"></span>
+              </div>
+              <div id="usageValModels" class="cell-value">--</div>
+              <div id="usageValModelsDesc" class="cell-desc">去重模型数</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="usage-toolbar">
+          <button type="button" id="btnRefreshUsage" class="btn btn-primary" onclick="loadUsageStats(true)">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="23 4 23 10 17 10"/>
+              <polyline points="1 20 1 14 7 14"/>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+            </svg>
+            <span>刷新统计</span>
+          </button>
+          <span id="usageGeneratedAt" class="usage-timestamp"></span>
+        </div>
+
+        <div class="usage-section">
+          <div class="usage-section-header">
+            <h3 class="usage-section-title">
+              <span class="section-eyebrow-mark" aria-hidden="true">▍</span>
+              <span>站点积分分布</span>
+              <span id="usageSitesCount" class="tab-count">0</span>
+            </h3>
+          </div>
+          <div id="usageSitesWrap" class="usage-table-wrap"></div>
+        </div>
+
+        <div class="usage-section">
+          <div class="usage-section-header">
+            <h3 class="usage-section-title">
+              <span class="section-eyebrow-mark" aria-hidden="true">▍</span>
+              <span>账号积分明细</span>
+              <span id="usageAccountsCount" class="tab-count">0</span>
+            </h3>
+          </div>
+          <div id="usageAccountsWrap" class="usage-table-wrap"></div>
+        </div>
+
+        <div class="usage-section">
+          <div class="usage-section-header">
+            <h3 class="usage-section-title">
+              <span class="section-eyebrow-mark" aria-hidden="true">▍</span>
+              <span>今日签到记录</span>
+              <span id="usageCheckinCount" class="tab-count">0</span>
+            </h3>
+          </div>
+          <div id="usageCheckinWrap" class="usage-table-wrap usage-events-scroll"></div>
+        </div>
+
+        <div class="usage-section">
+          <div class="usage-section-header">
+            <h3 class="usage-section-title">
+              <span class="section-eyebrow-mark" aria-hidden="true">▍</span>
+              <span>模型目录</span>
+              <span id="usageModelsCount" class="tab-count">0</span>
+            </h3>
+          </div>
+          <div id="usageModelsWrap" class="usage-table-wrap usage-events-scroll"></div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           Tab 3: Model & Scheduler Configuration
+           ==================================================================== -->
+      <section id="panelConfig" class="tab-panel" hidden>
+        <div class="config-stack">
+          <div class="section-card">
+            <div class="section-card-header">
+              <span class="section-index-badge">01</span>
+              <div class="section-card-heading">
+                <h3 class="section-card-title">模型前缀路由</h3>
+                <p class="section-card-desc">分别控制国内与海外站点的模型列表前缀；关闭前缀后仍向后兼容带前缀的客户端请求。</p>
+              </div>
+            </div>
+
+            <div class="field-list">
+              <div class="field-row">
+                <div class="field-copy">
+                  <label class="field-title" for="cfgCnPrefix">国内模型前缀 (aw-cn/)</label>
+                  <span class="field-hint">关闭后国内模型列表返回无前缀模型名，请求仍兼容 aw-cn/ 路由</span>
+                </div>
+                <div class="field-control">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="cfgCnPrefix" checked onchange="onConfigFormInput()">
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div class="field-copy">
+                  <label class="field-title" for="cfgIntlPrefix">海外模型前缀 (aw-ai/)</label>
+                  <span class="field-hint">关闭后海外模型列表返回无前缀模型名，请求仍兼容 aw-ai/ 路由</span>
+                </div>
+                <div class="field-control">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="cfgIntlPrefix" checked onchange="onConfigFormInput()">
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div class="field-copy">
+                  <label class="field-title" for="cfgExcludeAutoModels">排除内置自动路由模型</label>
+                  <span class="field-hint">默认隐藏 automodel、auto-high 等自动路由模型；关闭后将一并暴露给客户端使用</span>
+                </div>
+                <div class="field-control">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="cfgExcludeAutoModels" onchange="onConfigFormInput()">
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div id="configPrefixWarning" class="inline-banner" hidden>
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/>
+                <line x1="12" y1="17" x2="12.01" y2="17"/>
+              </svg>
+              <span>两侧前缀同时关闭时，同名模型将在国内与海外账号之间自动混用调度。</span>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-card-header">
+              <span class="section-index-badge">02</span>
+              <div class="section-card-heading">
+                <h3 class="section-card-title">每日自动签到调度</h3>
+                <p class="section-card-desc">在每日基准时间（Asia/Shanghai，UTC+8 业务日）前后 ±3 小时内为各账号随机分配时段，错开自动签到请求。</p>
+              </div>
+            </div>
+
+            <div class="field-list">
+              <div class="field-row">
+                <div class="field-copy">
+                  <label class="field-title" for="cfgAutoEnabled">开启每日自动执行</label>
+                  <span class="field-hint">每个 UTC+8 业务日每个账号最多提交一次签到，结果会记录到今日签到状态并体现在统计页</span>
+                </div>
+                <div class="field-control">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="cfgAutoEnabled" checked onchange="onConfigFormInput()">
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div class="field-copy">
+                  <label class="field-title" for="cfgAnchorTime">每日基准时间 (24h ±3h 浮动)</label>
+                  <span class="field-hint field-hint-mono" id="windowPreview">浮动触发窗口：06:00 ~ 12:00</span>
+                </div>
+                <div class="field-control">
+                  <input type="text" id="cfgAnchorTime" class="cp-input config-time-input" value="09:00" maxlength="5" placeholder="09:00" oninput="onConfigFormInput()">
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div class="field-copy">
+                  <label class="field-title" for="cfgCheckinTransport">签到通道</label>
+                  <span class="field-hint">http 使用无头公网 API（已验证）；acp 走本地 AiWork CLI 桥接（尚未验证，选择后可能返回 501）</span>
+                </div>
+                <div class="field-control">
+                  <select id="cfgCheckinTransport" class="cp-input config-select-input" onchange="onConfigFormInput()">
+                    <option value="http">http（无头公网 API）</option>
+                    <option value="acp">acp（本地 CLI 桥接，未验证）</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field-row full-width">
+                <div class="field-copy">
+                  <span class="field-title">24 小时触发窗口与调度状态</span>
+                  <div class="schedule-ruler-wrap" aria-hidden="true">
+                    <div id="scheduleRuler" class="schedule-ruler">
+                      <span id="rulerBandPrimary" class="schedule-ruler-band" style="left:25%; width:25%;"></span>
+                      <span id="rulerBandWrap" class="schedule-ruler-band" hidden></span>
+                      <span id="rulerAnchor" class="schedule-ruler-anchor" style="left:37.5%;"></span>
+                    </div>
+                    <div class="schedule-ruler-ticks">
+                      <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
+                    </div>
+                  </div>
+                  <span class="field-hint field-hint-mono" id="cfgSchedulerDetail">下次调度（窗口开启或下个账号）：-- · 最近执行：--</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-card-header">
+              <span class="section-index-badge">03</span>
+              <div class="section-card-heading">
+                <h3 class="section-card-title">额度保护与并发</h3>
+                <p class="section-card-desc">按账号比较剩余积分与阈值；低于阈值的账号会跳过需消耗积分的模型请求（返回 429 credit_below_threshold），交由其他可用账号继续处理。</p>
+              </div>
+            </div>
+
+            <div class="field-list">
+              <div class="field-row">
+                <div class="field-copy">
+                  <label class="field-title" for="cfgMinCreditThreshold">最低剩余积分阈值 (credits)</label>
+                  <span class="field-hint" id="creditGuardPreview">0 表示关闭额度保护</span>
+                </div>
+                <div class="field-control">
+                  <input type="number" id="cfgMinCreditThreshold" class="cp-input config-time-input" value="0" min="0" step="0.01" oninput="onConfigFormInput()">
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div class="field-copy">
+                  <label class="field-title" for="cfgQuotaGuardTTL">额度缓存有效期 (秒)</label>
+                  <span class="field-hint">缓存期内复用快照且不按单次请求实时扣减，过期后在下一次付费模型请求前重新查询（10–86400）；查询失败默认放行并记录告警</span>
+                </div>
+                <div class="field-control">
+                  <input type="number" id="cfgQuotaGuardTTL" class="cp-input config-time-input" value="300" min="10" max="86400" step="1" oninput="onConfigFormInput()">
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div class="field-copy">
+                  <label class="field-title" for="cfgMaxConcurrency">单账号最大并发</label>
+                  <span class="field-hint" id="concurrencyPreview">每账号最多 3 个并发上游请求</span>
+                </div>
+                <div class="field-control">
+                  <input type="number" id="cfgMaxConcurrency" class="cp-input config-time-input" value="3" min="1" max="100" step="1" oninput="onConfigFormInput()">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-card-header">
+              <span class="section-index-badge">04</span>
+              <div class="section-card-heading">
+                <h3 class="section-card-title">本机客户端与桌面端同步</h3>
+                <p class="section-card-desc">读取本机 AiWork 客户端已登录的令牌并捕获为插件凭证；也可以把某个已保存账号的登录态写回本机桌面端（会停止并重启桌面端，失败自动回滚）。</p>
+              </div>
+            </div>
+
+            <div class="field-list">
+              <div class="field-row">
+                <div class="field-copy">
+                  <span class="field-title">捕获本机 AiWork 客户端登录态</span>
+                  <span class="field-hint">从本机 AiWork 客户端的数据目录读取当前登录令牌、Router Key 与桌面态 bundle，并保存到网关凭证池</span>
+                  <span class="login-capture-result" id="captureResultConfig"></span>
+                </div>
+                <div class="field-control">
+                  <div class="desktop-action-row">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="captureLocal('aiwork-cn', this)">捕获国内</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="captureLocal('aiwork-overseas', this)">捕获海外</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="field-row full-width">
+                <div class="field-copy">
+                  <span class="field-title">桌面端状态</span>
+                  <div id="desktopSwitchInfo" class="readonly-info-grid"></div>
+                </div>
+              </div>
+
+              <div class="field-row full-width">
+                <div class="field-copy">
+                  <span class="field-title">桌面端令牌回写</span>
+                  <div id="desktopSyncInfo" class="readonly-info-grid"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Floating Batch Action Bar -->
+    <div id="batchSelectionBar" class="floating-bar-wrap" hidden>
+      <div class="floating-bar">
+        <span id="batchSelectionCount" class="floating-bar-status is-strong">已选 0 个</span>
+        <label class="bundle-export-toggle" title="导出时包含 desktop_bundle（含 identity_proof_secret 等高危凭据，仅用于受信任的迁移）">
+          <input type="checkbox" id="exportIncludeBundle" class="wb-checkbox">
+          <span>含桌面态</span>
+        </label>
+        <div class="floating-bar-actions">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="clearTransferSelection()">取消</button>
+          <button type="button" id="btnBatchExport" class="btn btn-primary btn-sm" onclick="exportSelectedAccounts()">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span>导出 JSON</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating Config Save Bar -->
+    <div id="configSaveBar" class="floating-bar-wrap" hidden>
+      <div class="floating-bar">
+        <span id="configSaveStatus" class="floating-bar-status">配置已同步</span>
+        <div class="floating-bar-actions">
+          <button type="button" id="btnResetConfig" class="btn btn-ghost btn-sm" onclick="resetConfigForm()" disabled>重置</button>
+          <button type="button" id="btnSaveConfig" class="btn btn-primary btn-sm" onclick="saveConfig()" disabled>保存并生效</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       Modal 1: Management Key Auth
+       ======================================================================== -->
+  <template id="keyModalTemplate">
+  <div id="keyModal" class="modal-backdrop" hidden onclick="if (event.target === this) closeKeyModal()">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="keyModalTitle">
+      <div class="modal-header">
+        <h2 id="keyModalTitle" class="modal-title">CPA 管理密钥认证</h2>
+        <button type="button" class="modal-close-btn" onclick="closeKeyModal()" aria-label="关闭">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          未授权：请在右上角填入 CPA Management Key（config.toml 的 management-secret-key / config.yaml 的 management.secret-key）；优先自动从父页面及本地缓存读取。
+        </p>
+        <div class="password-field">
+          <input type="password" id="manualKeyInput" class="cp-input" placeholder="Management Key (Bearer)" autocomplete="current-password">
+          <button type="button" id="btnToggleKeyVis" class="password-toggle" onclick="toggleKeyVisibility()" aria-label="显示或隐藏密钥">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </button>
+        </div>
+        <div class="modal-switch-row">
+          <span>在本浏览器记住密钥</span>
+          <label class="toggle-switch">
+            <input type="checkbox" id="rememberKeyToggle" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+        <div id="keyModalError" class="modal-error" hidden></div>
+      </div>
+      <div class="modal-footer modal-footer-end">
+        <div class="modal-footer-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeKeyModal()">取消</button>
+          <button type="button" id="saveKey" class="btn btn-primary" onclick="submitManualKey()">保存并验证</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  </template>
+
+  <!-- ========================================================================
+       Modal 2: Account Models List
+       ======================================================================== -->
+  <div id="modelsModal" class="modal-backdrop" hidden onclick="if (event.target === this) closeModelsModal()">
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="modelsModalTitle">
+      <div class="modal-header">
+        <div class="modal-header-left">
+          <h2 id="modelsModalTitle" class="modal-title">账号模型目录</h2>
+          <span id="modelsSiteBadge" class="badge badge-subtle"></span>
+          <span id="modelsPrefixBadge" class="badge badge-subtle"></span>
+        </div>
+        <div class="modal-header-right">
+          <button type="button" id="btnRefreshModels" class="btn btn-secondary btn-sm" onclick="refreshCurrentAccountModels()">
+            <span>刷新</span>
+          </button>
+          <button type="button" class="modal-close-btn" onclick="closeModelsModal()" aria-label="关闭">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"/>
+              <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="models-toolbar">
+          <div class="models-toolbar-left">
+            <span class="badge badge-subtle">通过 Router Key 实时查询该账号可用模型目录</span>
+          </div>
+          <div class="search-box models-search-box">
+            <svg class="icon icon-sm search-box-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="text" id="modelsSearchInput" placeholder="搜索模型 ID..." oninput="renderModelsList()">
+          </div>
+        </div>
+        <div class="models-list-shell">
+          <div id="modelsListBody" class="models-list">
+            <div class="models-loading-state">加载中...</div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span id="modelsSourceInfo" style="font-family:var(--font-mono); font-size:11.5px;">--</span>
+        <span>点击模型行即可复制完整模型 ID</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       Modal 3: Transfer Import Preview
+       ======================================================================== -->
+  <div id="transferModal" class="modal-backdrop" hidden onclick="if (event.target === this) closeTransferModal()">
+    <div class="modal modal-transfer" role="dialog" aria-modal="true" aria-labelledby="transferModalTitle">
+      <div class="modal-header">
+        <div class="modal-header-left">
+          <h2 id="transferModalTitle" class="modal-title">导入账号预览</h2>
+          <span id="transferSourceBadge" class="badge badge-subtle"></span>
+        </div>
+        <button type="button" class="modal-close-btn" onclick="closeTransferModal()" aria-label="关闭">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          预览只显示脱敏账号信息，访问令牌不会出现在这里。勾选要导入的记录后确认，已有账号会被非破坏性更新（保留备注、优先级与禁用状态）。
+        </p>
+        <div class="models-toolbar">
+          <div class="models-toolbar-left">
+            <span class="badge badge-subtle">共 <span id="transferPreviewTotal">0</span> 条</span>
+            <span class="badge badge-success">可导入 <span id="transferPreviewImportable">0</span> 条</span>
+          </div>
+          <label class="badge badge-subtle" style="cursor:pointer; gap:6px; padding:4px 10px;">
+            <input type="checkbox" id="transferSelectAll" class="wb-checkbox" onchange="toggleTransferSelectAll(this.checked)">
+            <span>全选可导入</span>
+          </label>
+        </div>
+        <div id="transferPreviewList" class="transfer-preview-list">
+          <div class="models-loading-state">加载中...</div>
+        </div>
+        <div id="transferModalError" class="modal-error" hidden></div>
+      </div>
+      <div class="modal-footer">
+        <span id="transferPreviewSummary" style="font-family:var(--font-mono); font-size:12px;">--</span>
+        <div class="modal-footer-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeTransferModal()">取消</button>
+          <button type="button" id="btnTransferConfirm" class="btn btn-primary" onclick="confirmTransferImport()">确认导入</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       Modal 4: Browser Login (OAuth Device Flow) + Local Capture
+       ======================================================================== -->
+  <div id="loginModal" class="modal-backdrop" hidden onclick="if (event.target === this) closeLoginModal()">
+    <div class="modal modal-login" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle">
+      <div class="modal-header">
+        <div class="modal-header-left">
+          <h2 id="loginModalTitle" class="modal-title">浏览器登录 AiWork 账号</h2>
+          <span class="badge badge-subtle">OAuth 设备码</span>
+        </div>
+        <button type="button" class="modal-close-btn" onclick="closeLoginModal()" aria-label="关闭">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          通过浏览器完成授权后，插件会自动换领 Router Key、拉取模型目录验证可用性、预热额度快照并确认凭据进入网关池。可反复发起，逐个添加多个账号。
+        </p>
+
+        <div class="login-site-row">
+          <div id="loginSiteSegmented" class="segmented" role="tablist" aria-label="选择登录站点">
+            <span class="segment-indicator" aria-hidden="true"></span>
+            <button type="button" class="segment active" data-login-site="aiwork-cn" onclick="selectLoginSite('aiwork-cn')" role="tab" aria-selected="true">
+              <span>国内 (aiwork-cn)</span>
+            </button>
+            <button type="button" class="segment" data-login-site="aiwork-overseas" onclick="selectLoginSite('aiwork-overseas')" role="tab" aria-selected="false">
+              <span>海外 (aiwork-overseas)</span>
+            </button>
+          </div>
+          <button type="button" id="btnLoginStart" class="btn btn-primary" onclick="startBrowserLogin()">
+            <span>发起浏览器登录</span>
+          </button>
+        </div>
+
+        <div id="loginFlowBox" class="login-flow-box" hidden>
+          <div class="login-step-row">
+            <span class="login-step-text">
+              <span id="loginStepSpinner" class="btn-spinner" aria-hidden="true"></span>
+              <span id="loginStep">请在浏览器中打开授权页并确认登录。</span>
+            </span>
+            <button type="button" id="btnLoginCancel" class="btn btn-secondary btn-xs" onclick="cancelBrowserLogin()">取消登录</button>
+          </div>
+          <div class="login-link-row">
+            <input type="text" id="loginLink" class="cp-input" readonly placeholder="授权链接加载中...">
+            <a id="loginOpen" class="login-open-link" href="#" target="_blank" rel="noopener">打开授权页</a>
+            <button type="button" id="btnLoginCopyLink" class="btn btn-secondary btn-sm" onclick="copyLoginLink()">复制链接</button>
+          </div>
+          <div class="login-code-row">
+            <span class="login-code-label">用户码</span>
+            <span id="loginCode" class="login-code">------</span>
+            <button type="button" id="btnLoginCopyCode" class="btn btn-secondary btn-sm" onclick="copyLoginCode()">复制用户码</button>
+            <span id="loginRemain" class="login-remain"></span>
+          </div>
+        </div>
+
+        <div id="loginResultBox" class="login-result-box" hidden>
+          <div id="loginResultTitle" class="login-result-title"></div>
+          <div id="loginResultFlags" class="login-result-flags"></div>
+          <div id="loginResultWarnings" class="login-result-warnings" hidden></div>
+        </div>
+
+        <div class="login-capture-section">
+          <div class="login-capture-title">从本机 AiWork 客户端捕获登录态</div>
+          <p class="login-capture-desc">读取本机客户端当前已登录的令牌、Router Key 与桌面态 bundle，并直接保存到网关凭证池（适合客户端已登录但尚未导入的情况）。</p>
+          <div class="login-capture-row">
+            <button type="button" id="btnCaptureCn" class="btn btn-secondary btn-sm" onclick="captureLocal('aiwork-cn', this)">捕获国内客户端</button>
+            <button type="button" id="btnCaptureOverseas" class="btn btn-secondary btn-sm" onclick="captureLocal('aiwork-overseas', this)">捕获海外客户端</button>
+          </div>
+          <div id="captureResult" class="login-capture-result"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span style="font-family:var(--font-mono); font-size:11.5px;">授权确认后自动完成验证与入池</span>
+        <div class="modal-footer-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeLoginModal()">关闭</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MGMT_BASE = "/v0/management/plugins/cpa-aiwork";
+    const LOCAL_KEY_STORAGE = "cpa_aiwork_mgmt_key";
+    const SESSION_KEY_STORAGE = "cpa_aiwork_mgmt_key_session";
+    const MASK_STORAGE_KEY = "cpa_aiwork_account_masking";
+    const THEME_STORAGE_KEY = "cpa_aiwork_theme";
+    const VIEW_STORAGE_KEY = "cpa_aiwork_view_mode";
+
+    const SITE_CN = "aiwork-cn";
+    const SITE_OVERSEAS = "aiwork-overseas";
+
+    const CPA_VAR_NAMES = [
+      "--bg-secondary", "--bg-primary", "--bg-tertiary", "--bg-hover", "--bg-quinary",
+      "--bg-error-light", "--floating-surface", "--floating-shadow",
+      "--text-primary", "--text-secondary", "--text-tertiary", "--text-quaternary", "--text-muted",
+      "--border-color", "--border-secondary", "--border-primary", "--border-hover",
+      "--primary-color", "--primary-hover", "--primary-active", "--primary-contrast",
+      "--primary-8", "--primary-10", "--primary-30",
+      "--success-color", "--viz-success", "--quota-medium-color",
+      "--warning-color", "--error-color", "--danger-color", "--viz-failure",
+      "--warning-bg", "--warning-border", "--warning-text",
+      "--success-badge-bg", "--success-badge-text", "--success-badge-border",
+      "--failure-badge-bg", "--failure-badge-text", "--failure-badge-border",
+      "--amber-color", "--amber-text", "--amber-10", "--amber-30",
+      "--destructive-color", "--destructive-10", "--destructive-30",
+      "--shadow", "--shadow-lg", "--glass-bg", "--glass-border"
+    ];
+
+    const ICONS = {
+      refresh: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>',
+      spark: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.8L20 10.5l-6.1 1.7L12 18l-1.9-5.8L4 10.5l6.1-1.7z"/></svg>',
+      bolt: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+      eyeOff: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>',
+      eye: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+      sun: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>',
+      whiteSun: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>',
+      moon: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+      check: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+      alert: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+      info: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
+      copy: '<svg class="icon icon-sm model-copy-hint" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+      inbox: '<svg class="icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>'
+    };
+
+    const TAB_PANEL_IDS = { overview: "panelOverview", usage: "panelUsage", config: "panelConfig" };
+
+    let currentTabId = "overview";
+    let siteFilter = "all";
+    let viewMode = "cards";
+    try {
+      if (localStorage.getItem(VIEW_STORAGE_KEY) === "list") viewMode = "list";
+    } catch (_) {}
+    let accountSearchQuery = "";
+    let dashboardData = null;
+    let lastUsageData = null;
+    let accountMaskingEnabled = true;
+    try {
+      if (localStorage.getItem(MASK_STORAGE_KEY) === "0") accountMaskingEnabled = false;
+    } catch (_) {}
+
+    let currentModelsData = null;
+    const busyKeys = new Set();
+    let dashboardLoading = false;
+    let activeBatchOp = null;
+    let activeTransferOp = null;
+    let lastToolbarCounts = { cnCount: 0, cnPending: 0, intlCount: 0, intlPending: 0 };
+    const visibilityTimers = new Map();
+    let usageRefreshTimer = null;
+
+    function el(id) { return document.getElementById(id); }
+
+    function escapeHTML(value) {
+      return String(value == null ? "" : value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function prefersReducedMotion() {
+      return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    }
+
+    function nextPaint(fn) {
+      if (typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(() => requestAnimationFrame(fn));
+      } else {
+        fn();
+      }
+    }
+
+    // ---- Smooth GPU-Composited Gliding Indicators (Tabs & Segmented Controls) ----
+    function syncTabIndicator(instant) {
+      const strip = el("tabsStrip");
+      const indicator = el("tabIndicator");
+      if (!strip || !indicator) return;
+      const active = strip.querySelector(".tab.active");
+      if (!active) return;
+      const activeRect = active.getBoundingClientRect();
+      if (!activeRect.width) return;
+      const stripRect = strip.getBoundingClientRect();
+      const pad = window.innerWidth <= 768 ? 6 : 10;
+      const x = (activeRect.left - stripRect.left) + strip.scrollLeft + pad;
+      const w = Math.max(0, activeRect.width - pad * 2);
+      if (instant) indicator.classList.add("no-transition");
+      else indicator.classList.remove("no-transition");
+      indicator.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0)`;
+      indicator.style.width = `${w.toFixed(2)}px`;
+      indicator.style.opacity = "1";
+      strip.classList.add("has-indicator");
+      if (instant) {
+        nextPaint(() => indicator.classList.remove("no-transition"));
+      } else if (strip.scrollWidth > strip.clientWidth && typeof active.scrollIntoView === "function") {
+        try {
+          active.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", inline: "nearest", block: "nearest" });
+        } catch (_) {}
+      }
+    }
+
+    function syncSegmentedIndicator(groupEl, instant) {
+      if (!groupEl) return;
+      const indicator = groupEl.querySelector(".segment-indicator");
+      const active = groupEl.querySelector(".segment.active");
+      if (!indicator || !active) return;
+      const activeRect = active.getBoundingClientRect();
+      if (!activeRect.width || !activeRect.height) return;
+      const groupRect = groupEl.getBoundingClientRect();
+      const x = activeRect.left - groupRect.left - groupEl.clientLeft;
+      const y = activeRect.top - groupRect.top - groupEl.clientTop;
+      if (instant) indicator.classList.add("no-transition");
+      else indicator.classList.remove("no-transition");
+      indicator.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
+      indicator.style.width = `${activeRect.width.toFixed(2)}px`;
+      indicator.style.height = `${activeRect.height.toFixed(2)}px`;
+      indicator.style.opacity = "1";
+      groupEl.classList.add("has-indicator");
+      if (instant) {
+        nextPaint(() => indicator.classList.remove("no-transition"));
+      }
+    }
+
+    function syncAllIndicators(instant) {
+      syncTabIndicator(instant);
+      syncSegmentedIndicator(el("siteSegmented"), instant);
+      syncSegmentedIndicator(el("viewSegmented"), instant);
+      const loginModal = el("loginModal");
+      if (loginModal && !loginModal.hidden) {
+        syncSegmentedIndicator(el("loginSiteSegmented"), instant);
+      }
+    }
+
+    // ---- Smooth Modal & Floating Bar Helpers ----
+    function openModalEl(modal) {
+      if (!modal) return;
+      const key = "modal:" + modal.id;
+      if (visibilityTimers.has(key)) {
+        clearTimeout(visibilityTimers.get(key));
+        visibilityTimers.delete(key);
+      }
+      const wasHidden = modal.hidden;
+      modal.hidden = false;
+      if (prefersReducedMotion() || typeof requestAnimationFrame !== "function") {
+        modal.classList.add("is-open");
+      } else if (wasHidden || !modal.classList.contains("is-open")) {
+        nextPaint(() => {
+          if (!modal.hidden) modal.classList.add("is-open");
+        });
+      }
+    }
+
+    function closeModalEl(modal) {
+      if (!modal || modal.hidden) return;
+      const key = "modal:" + modal.id;
+      if (visibilityTimers.has(key)) {
+        clearTimeout(visibilityTimers.get(key));
+        visibilityTimers.delete(key);
+      }
+      modal.classList.remove("is-open");
+      if (prefersReducedMotion() || typeof requestAnimationFrame !== "function") {
+        modal.hidden = true;
+        return;
+      }
+      const timer = setTimeout(() => {
+        if (!modal.classList.contains("is-open")) modal.hidden = true;
+        visibilityTimers.delete(key);
+      }, 210);
+      visibilityTimers.set(key, timer);
+    }
+
+    function setFloatingBarVisible(bar, visible) {
+      if (!bar) return;
+      const key = "bar:" + bar.id;
+      if (visibilityTimers.has(key)) {
+        clearTimeout(visibilityTimers.get(key));
+        visibilityTimers.delete(key);
+      }
+      if (visible) {
+        const wasHidden = bar.hidden;
+        bar.hidden = false;
+        if (prefersReducedMotion() || typeof requestAnimationFrame !== "function") {
+          bar.classList.add("is-visible");
+        } else if (wasHidden || !bar.classList.contains("is-visible")) {
+          nextPaint(() => {
+            if (!bar.hidden) bar.classList.add("is-visible");
+          });
+        }
+      } else {
+        bar.classList.remove("is-visible");
+        if (bar.hidden) return;
+        if (prefersReducedMotion() || typeof requestAnimationFrame !== "function") {
+          bar.hidden = true;
+          return;
+        }
+        const timer = setTimeout(() => {
+          if (!bar.classList.contains("is-visible")) bar.hidden = true;
+          visibilityTimers.delete(key);
+        }, 230);
+        visibilityTimers.set(key, timer);
+      }
+    }
+
+    function setButtonContent(btn, isLoading, loadingText, idleText, idleIconSvg, badgeCount) {
+      if (!btn) return;
+      const sig = `${isLoading ? 1 : 0}|${loadingText || ""}|${idleText || ""}|${idleIconSvg ? 1 : 0}|${typeof badgeCount === "number" ? badgeCount : ""}`;
+      if (btn.dataset && btn.dataset.btnSig === sig) return;
+      if (btn.dataset) btn.dataset.btnSig = sig;
+      btn.textContent = "";
+      if (isLoading) {
+        const sp = document.createElement("span");
+        sp.className = "btn-spinner";
+        btn.appendChild(sp);
+      } else if (idleIconSvg) {
+        const iconHost = document.createElement("span");
+        iconHost.style.display = "inline-flex";
+        iconHost.innerHTML = idleIconSvg;
+        btn.appendChild(iconHost);
+      }
+      const label = document.createElement("span");
+      label.textContent = isLoading ? loadingText : idleText;
+      btn.appendChild(label);
+      if (!isLoading && typeof badgeCount === "number" && badgeCount > 0) {
+        const count = document.createElement("span");
+        count.className = "btn-count";
+        count.textContent = String(badgeCount);
+        btn.appendChild(count);
+      }
+    }
+
+    function accountActionsLocked() {
+      return dashboardLoading || activeBatchOp !== null || activeTransferOp !== null;
+    }
+
+    function toolbarBusy() {
+      return accountActionsLocked() || busyKeys.size > 0;
+    }
+
+    function updateFloatingBarsVisibility() {
+      const configBar = el("configSaveBar");
+      setFloatingBarVisible(configBar, currentTabId === "config");
+      const batchBar = el("batchSelectionBar");
+      const selected = document.querySelectorAll(".transfer-select:checked").length;
+      setFloatingBarVisible(batchBar, currentTabId === "overview" && selected > 0);
+    }
+
+    function updateTransferControls() {
+      const hasData = Boolean(dashboardData && Array.isArray(dashboardData.accounts));
+      const busy = toolbarBusy();
+      const checkboxes = Array.from(document.querySelectorAll(".transfer-select"));
+      const total = checkboxes.length;
+      let selected = 0;
+      checkboxes.forEach(input => {
+        if (input.checked) selected++;
+        const card = input.closest(".cred-card, .cred-list-row");
+        if (card) card.classList.toggle("is-selected", input.checked);
+      });
+
+      const selectAllBtn = el("btnTransferSelectAll");
+      if (selectAllBtn) {
+        selectAllBtn.disabled = busy || !hasData || total === 0;
+        const label = selectAllBtn.querySelector("span");
+        if (label) label.textContent = (total > 0 && selected === total) ? "取消全选" : "全选";
+      }
+      const exportBtn = el("btnTransferExport");
+      if (exportBtn) {
+        exportBtn.disabled = busy || !hasData || selected === 0;
+        const label = exportBtn.querySelector("span");
+        if (label) label.textContent = selected > 0 ? `导出 (${selected})` : "导出";
+      }
+      const importBtn = el("btnTransferImport");
+      if (importBtn) importBtn.disabled = busy;
+      const importInput = el("transferImportFile");
+      if (importInput) importInput.disabled = busy;
+
+      const batchBar = el("batchSelectionBar");
+      const batchCount = el("batchSelectionCount");
+      const batchExport = el("btnBatchExport");
+      setFloatingBarVisible(batchBar, currentTabId === "overview" && selected > 0);
+      if (batchCount) {
+        batchCount.textContent = `已选 ${selected} / ${total}`;
+      }
+      if (batchExport) {
+        batchExport.disabled = busy || !hasData || selected === 0;
+      }
+
+      updateTransferConfirmState();
+    }
+
+    function clearTransferSelection() {
+      if (toolbarBusy()) return;
+      document.querySelectorAll(".transfer-select:checked").forEach(input => {
+        input.checked = false;
+      });
+      updateTransferControls();
+    }
+
+    function toggleDashboardTransferSelectAll() {
+      if (toolbarBusy()) return;
+      const checkboxes = Array.from(document.querySelectorAll(".transfer-select"));
+      if (checkboxes.length === 0) return;
+      const allSelected = checkboxes.every(input => input.checked);
+      checkboxes.forEach(input => {
+        input.checked = !allSelected;
+      });
+      updateTransferControls();
+    }
+
+    function refreshToolbarButtons() {
+      updateToolbarButtons(lastToolbarCounts.cnCount, lastToolbarCounts.cnPending,
+        lastToolbarCounts.intlCount, lastToolbarCounts.intlPending);
+    }
+
+    function updateToolbarButtons(cnCount = 0, cnPending = 0, intlCount = 0, intlPending = 0, intlUnsupported = 0) {
+      const hasData = Boolean(dashboardData && Array.isArray(dashboardData.accounts));
+      const busy = toolbarBusy();
+
+      const overlay = el("credentialsLoadingOverlay");
+      if (overlay) {
+        overlay.hidden = !(dashboardLoading || activeBatchOp === "refresh");
+      }
+
+      const refreshing = activeBatchOp === "refresh" || dashboardLoading;
+      [[el("btnRefreshAll"), "刷新配额"], [el("btnRefreshStatus"), "刷新"]].forEach(([btn, idleLabel]) => {
+        if (!btn) return;
+        btn.disabled = busy || !getManagementKey();
+        setButtonContent(btn, refreshing, "刷新中...", idleLabel, ICONS.refresh);
+      });
+
+      const cnCheckinBtn = el("btnCheckinCn");
+      if (cnCheckinBtn) {
+        const noCnWork = !hasData || cnCount === 0 || cnPending === 0;
+        cnCheckinBtn.disabled = busy || noCnWork;
+        setButtonContent(cnCheckinBtn, activeBatchOp === "checkin:" + SITE_CN, "签到中...", "国内签到", ICONS.spark, cnPending);
+        cnCheckinBtn.title = !hasData
+          ? "等待数据加载"
+          : (cnCount === 0 ? "暂无国内账号" : (cnPending === 0 ? "全部国内账号今日已签到" : "执行国内一键签到"));
+      }
+
+      const overseasCheckinBtn = el("btnCheckinOverseas");
+      if (overseasCheckinBtn) {
+        const noIntlWork = !hasData || intlCount === 0 || intlPending === 0;
+        overseasCheckinBtn.disabled = busy || noIntlWork;
+        setButtonContent(overseasCheckinBtn, activeBatchOp === "checkin:" + SITE_OVERSEAS, "签到中...", "海外签到", ICONS.bolt, intlPending);
+        overseasCheckinBtn.title = !hasData
+          ? "等待数据加载"
+          : (intlCount === 0 ? "暂无海外账号"
+            : (intlPending === 0 && intlUnsupported > 0 ? "海外站点暂无签到功能"
+              : (intlPending === 0 ? "全部海外账号今日已签到" : "执行海外一键签到")));
+      }
+
+      document.querySelectorAll(".account-action-ready").forEach(button => {
+        button.disabled = accountActionsLocked();
+      });
+      updateTransferControls();
+    }
+
+    function showToast(msg, type) {
+      const root = el("toastRoot");
+      if (!root || !msg) return;
+      const toast = document.createElement("div");
+      const kind = type === "error" ? "error" : type === "info" ? "info" : "success";
+      toast.className = "toast toast-" + kind;
+
+      const iconBox = document.createElement("span");
+      iconBox.className = "toast-icon";
+      iconBox.innerHTML = kind === "error" ? ICONS.alert : kind === "info" ? ICONS.info : ICONS.check;
+
+      const textBox = document.createElement("span");
+      textBox.className = "toast-msg";
+      textBox.textContent = msg;
+
+      toast.append(iconBox, textBox);
+      root.appendChild(toast);
+      setTimeout(() => {
+        toast.classList.add("toast-exit");
+        setTimeout(() => toast.remove(), 210);
+      }, 2800);
+    }
+
+    async function copyText(text) {
+      if (!text) return false;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (_) {}
+      }
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      ta.style.top = "0";
+      const host = el("modelsModal") && !el("modelsModal").hidden ? el("modelsModal") : document.body;
+      host.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      let ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch (_) {
+        ok = false;
+      }
+      ta.remove();
+      return ok;
+    }
+
+    // ---- Theme extraction & CPA parent sync ----
+    function clearInjectedCPAVars() {
+      const root = document.documentElement;
+      for (const name of CPA_VAR_NAMES) root.style.removeProperty(name);
+    }
+
+    function detectEmbeddedHost() {
+      try {
+        if (window.parent && window.parent !== window) {
+          document.documentElement.classList.add("in-cpa-host");
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    function syncThemeFromParent() {
+      detectEmbeddedHost();
+      try {
+        if (window.parent && window.parent !== window && window.parent.document && window.parent.document.documentElement) {
+          const pDoc = window.parent.document.documentElement;
+          const pBody = window.parent.document.body;
+          const pTheme = pDoc.getAttribute("data-theme") || (pBody && pBody.getAttribute("data-theme"));
+          const isDark = (pDoc.classList && pDoc.classList.contains("dark")) ||
+                         (pBody && pBody.classList && pBody.classList.contains("dark")) ||
+                         pTheme === "dark";
+          const resolvedTheme = isDark ? "dark" : (pTheme === "white" ? "white" : "light");
+          document.documentElement.setAttribute("data-theme", resolvedTheme);
+
+          clearInjectedCPAVars();
+          const pStyle = window.parent.getComputedStyle(pDoc);
+          const rootStyle = document.documentElement.style;
+          for (const name of CPA_VAR_NAMES) {
+            const val = pStyle.getPropertyValue(name);
+            if (val && val.trim()) rootStyle.setProperty(name, val.trim());
+          }
+          updateThemeButtonLabel();
+          return;
+        }
+      } catch (_) {}
+
+      try {
+        const saved = localStorage.getItem(THEME_STORAGE_KEY);
+        if (saved === "light" || saved === "white" || saved === "dark") {
+          document.documentElement.setAttribute("data-theme", saved);
+          updateThemeButtonLabel();
+          return;
+        }
+      } catch (_) {}
+
+      if (!document.documentElement.getAttribute("data-theme")) {
+        const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", prefersDark ? "dark" : "light");
+      }
+      updateThemeButtonLabel();
+    }
+
+    function updateThemeButtonLabel() {
+      const lbl = el("themeLabel");
+      const iconWrap = el("themeIconWrap");
+      const cur = document.documentElement.getAttribute("data-theme") || "light";
+      if (lbl) lbl.textContent = cur === "dark" ? "暗色" : cur === "white" ? "纯白" : "暖白";
+      if (iconWrap) iconWrap.innerHTML = cur === "dark" ? ICONS.moon : cur === "white" ? ICONS.whiteSun : ICONS.sun;
+    }
+
+    function toggleTheme() {
+      clearInjectedCPAVars();
+      const cur = document.documentElement.getAttribute("data-theme") || "light";
+      const next = cur === "light" ? "white" : cur === "white" ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", next);
+      try { localStorage.setItem(THEME_STORAGE_KEY, next); } catch (_) {}
+      updateThemeButtonLabel();
+    }
+
+    syncThemeFromParent();
+    try {
+      if (window.parent && window.parent !== window && window.parent.document) {
+        const observer = new MutationObserver(() => syncThemeFromParent());
+        observer.observe(window.parent.document.documentElement, {
+          attributes: true,
+          attributeFilter: ["data-theme", "class", "style"]
+        });
+        if (window.parent.document.body) {
+          observer.observe(window.parent.document.body, {
+            attributes: true,
+            attributeFilter: ["data-theme", "class", "style"]
+          });
+        }
+      }
+    } catch (_) {}
+    window.addEventListener("storage", (e) => {
+      if (e && (e.key === "cli-proxy-theme" || e.key === THEME_STORAGE_KEY)) {
+        syncThemeFromParent();
+      }
+    });
+
+    // ---- Automatic Management Key extraction ----
+    function decodeCPASecureAuth(raw, host, ua) {
+      if (!raw || typeof raw !== "string") return "";
+      let decoded = raw;
+      if (raw.startsWith("enc::v2::") || raw.startsWith("enc::v1::")) {
+        try {
+          const isV1 = raw.startsWith("enc::v1::");
+          const b64 = raw.slice(9);
+          const bin = atob(b64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          const seed = isV1
+            ? `cli-proxy-api-webui::secure-storage|${host}|${ua}`
+            : (host ? `cli-proxy-api-webui::secure-storage|${host}` : "cli-proxy-api-webui::secure-storage");
+          const keyBytes = new TextEncoder().encode(seed);
+          const out = new Uint8Array(bytes.length);
+          for (let i = 0; i < bytes.length; i++) out[i] = bytes[i] ^ keyBytes[i % keyBytes.length];
+          decoded = new TextDecoder().decode(out);
+        } catch (_) {
+          return "";
+        }
+      }
+      try {
+        const parsed = JSON.parse(decoded);
+        const mk = (parsed && parsed.state && parsed.state.managementKey) || (parsed && parsed.managementKey) || "";
+        return typeof mk === "string" ? mk.trim() : "";
+      } catch (_) {
+        return "";
+      }
+    }
+
+    function readKeyFromWindow(win) {
+      if (!win) return "";
+      try {
+        const params = new URLSearchParams(win.location.search);
+        const qKey = params.get("key") || params.get("management_key") || params.get("management-key");
+        if (qKey && qKey.trim()) return qKey.trim();
+      } catch (_) {}
+
+      const plainKeys = [
+        SESSION_KEY_STORAGE, LOCAL_KEY_STORAGE,
+        "management_key", "management-key", "managementKey",
+        "cpa_management_key", "admin_key", "key"
+      ];
+      for (const k of plainKeys) {
+        try {
+          const sv = win.sessionStorage && win.sessionStorage.getItem(k);
+          if (sv && sv.trim()) return sv.trim();
+          const lv = win.localStorage && win.localStorage.getItem(k);
+          if (lv && lv.trim()) return lv.trim();
+        } catch (_) {}
+      }
+
+      try {
+        const rawAuth = win.localStorage && win.localStorage.getItem("cli-proxy-auth");
+        if (rawAuth) {
+          const host = (win.location && win.location.host) || window.location.host || "";
+          const ua = (win.navigator && win.navigator.userAgent) || navigator.userAgent || "";
+          const mk = decodeCPASecureAuth(rawAuth, host, ua);
+          if (mk) return mk;
+        }
+      } catch (_) {}
+
+      return "";
+    }
+
+    function getManagementKey() {
+      const own = readKeyFromWindow(window);
+      if (own) return own;
+      try {
+        if (window.parent && window.parent !== window) {
+          const parentKey = readKeyFromWindow(window.parent);
+          if (parentKey) return parentKey;
+        }
+      } catch (_) {}
+      return "";
+    }
+
+    function saveManualKey(key, persist) {
+      const clean = String(key || "").trim();
+      try {
+        if (clean) {
+          sessionStorage.setItem(SESSION_KEY_STORAGE, clean);
+          if (persist) localStorage.setItem(LOCAL_KEY_STORAGE, clean);
+          else localStorage.removeItem(LOCAL_KEY_STORAGE);
+        } else {
+          sessionStorage.removeItem(SESSION_KEY_STORAGE);
+          localStorage.removeItem(LOCAL_KEY_STORAGE);
+        }
+      } catch (_) {}
+    }
+
+    function clearSavedManualKey() {
+      try {
+        sessionStorage.removeItem(SESSION_KEY_STORAGE);
+        localStorage.removeItem(LOCAL_KEY_STORAGE);
+      } catch (_) {}
+    }
+
+    function ensureKeyModal() {
+      let modal = el("keyModal");
+      if (modal) return modal;
+      const template = el("keyModalTemplate");
+      if (!template) return null;
+      const fragment = template.content.cloneNode(true);
+      modal = fragment.querySelector("#keyModal");
+      if (!modal) return null;
+      template.parentNode.insertBefore(fragment, template.nextSibling);
+      const input = modal.querySelector("#manualKeyInput");
+      if (input) {
+        input.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") submitManualKey();
+        });
+      }
+      return modal;
+    }
+
+    function toggleKeyVisibility() {
+      const input = el("manualKeyInput");
+      const btn = el("btnToggleKeyVis");
+      if (!input || !btn) return;
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      btn.innerHTML = show ? ICONS.eyeOff : ICONS.eye;
+    }
+
+    function openKeyModal(errMsg) {
+      ensureKeyModal();
+      const input = el("manualKeyInput");
+      if (input) {
+        input.type = "password";
+        input.value = getManagementKey();
+      }
+      const visBtn = el("btnToggleKeyVis");
+      if (visBtn) visBtn.innerHTML = ICONS.eye;
+      const errNode = el("keyModalError");
+      if (errNode) {
+        if (errMsg) {
+          errNode.textContent = errMsg;
+          errNode.hidden = false;
+        } else {
+          errNode.textContent = "";
+          errNode.hidden = true;
+        }
+      }
+      openModalEl(el("keyModal"));
+      if (input) setTimeout(() => input.focus(), 40);
+    }
+
+    function closeKeyModal() {
+      const modal = el("keyModal");
+      if (!modal) return;
+      closeModalEl(modal);
+      setTimeout(() => {
+        if (modal.hidden && !modal.classList.contains("is-open")) modal.remove();
+      }, 260);
+    }
+
+    async function submitManualKey() {
+      if (toolbarBusy()) return;
+      const input = el("manualKeyInput");
+      const key = input ? input.value.trim() : "";
+      const errNode = el("keyModalError");
+      if (!key) {
+        errNode.textContent = "请输入 Management Key";
+        errNode.hidden = false;
+        return;
+      }
+      const btn = el("saveKey");
+      btn.disabled = true;
+      errNode.hidden = true;
+      dashboardLoading = true;
+      refreshToolbarButtons();
+      try {
+        saveManualKey(key, el("rememberKeyToggle").checked);
+        const data = await loadDashboard(false);
+        closeKeyModal();
+        showToast("管理密钥验证成功", "success");
+        if (data && data.accounts && data.accounts.some(a => !a.quota && !a.disabled)) {
+          await loadDashboard(true).catch(() => {});
+        }
+        loadUsageStats(false, true).catch(() => {});
+      } catch (err) {
+        clearSavedManualKey();
+        errNode.textContent = "验证失败：" + err.message;
+        errNode.hidden = false;
+      } finally {
+        btn.disabled = false;
+        dashboardLoading = false;
+        refreshToolbarButtons();
+      }
+    }
+
+    // ---- Account masking ----
+    function maskPlainToken(value) {
+      const s = String(value || "").trim();
+      if (!s || s.includes("***")) return s;
+      const chars = Array.from(s);
+      const len = chars.length;
+      if (len === 1) return "*";
+      if (len === 2) return chars[0] + "*";
+      if (len === 3) return chars[0] + "**";
+      if (len <= 6 || /[\u3400-\u9fff\s]/.test(s)) return chars[0] + "***";
+      return chars.slice(0, 2).join("") + "****";
+    }
+
+    function maskEmailToken(value) {
+      const s = String(value || "").trim();
+      const at = s.lastIndexOf("@");
+      if (at <= 0 || at >= s.length - 1) return maskPlainToken(s);
+      const localRaw = s.slice(0, at);
+      if (localRaw.includes("***")) return s;
+      const local = maskPlainToken(localRaw);
+      const domain = s.slice(at + 1);
+      const dot = domain.lastIndexOf(".");
+      if (dot > 0 && dot < domain.length - 1) {
+        const host = domain.slice(0, dot);
+        const tld = domain.slice(dot);
+        return local + "@" + maskPlainToken(host) + tld;
+      }
+      return local + "@" + maskPlainToken(domain);
+    }
+
+    function maskSensitiveSegment(seg) {
+      const clean = String(seg || "").trim();
+      if (!clean) return "";
+      if (clean.includes("***")) return clean;
+      if (clean.includes("@")) return maskEmailToken(clean);
+      return maskPlainToken(clean);
+    }
+
+    function formatEnterpriseId(value) {
+      const s = String(value == null ? "" : value).trim();
+      if (!s) return "";
+      return accountMaskingEnabled ? maskPlainToken(s) : s;
+    }
+
+    function formatAccountName(value) {
+      const s = String(value == null ? "" : value).trim();
+      if (!s) return "--";
+      if (!accountMaskingEnabled) return s;
+      if (/^aiwork(?:\s*(?:国内|海外|国际|cn|overseas))?$/i.test(s)) return s;
+      if (s.includes("***")) return s;
+
+      // Backend labels may follow "<SiteName> · <DisplayName>"
+      if (s.includes("·")) {
+        const parts = s.split(/\s*·\s*/).filter(Boolean);
+        if (parts.length > 1) {
+          const isSitePrefix = /^aiwork(?:\s*(?:国内|海外|国际|cn|overseas))?$/i.test(parts[0]);
+          return parts
+            .map((part, idx) => (idx === 0 && isSitePrefix ? part : maskSensitiveSegment(part)))
+            .join(" · ");
+        }
+      }
+
+      // Readable credential file names like "AiWork国内-张三-1a2b3c4d.json"
+      const filePrefixMatch = /^(AiWork(?:国内|海外|国际)?)(?:[-\s]+)(.+?)(?:\.json)?$/i.exec(s);
+      if (filePrefixMatch) {
+        return filePrefixMatch[1] + " · " + maskSensitiveSegment(filePrefixMatch[2]);
+      }
+
+      return maskSensitiveSegment(s);
+    }
+
+    function updateMaskButton() {
+      const btn = el("btnAccountMask");
+      if (!btn) return;
+      btn.setAttribute("aria-pressed", accountMaskingEnabled ? "true" : "false");
+      btn.innerHTML = (accountMaskingEnabled ? ICONS.eyeOff : ICONS.eye) +
+        "<span>" + (accountMaskingEnabled ? "脱敏" : "明文") + "</span>";
+    }
+
+    function toggleAccountMasking() {
+      accountMaskingEnabled = !accountMaskingEnabled;
+      try { localStorage.setItem(MASK_STORAGE_KEY, accountMaskingEnabled ? "1" : "0"); } catch (_) {}
+      updateMaskButton();
+      renderDashboard();
+      if (lastUsageData) renderUsageStats(lastUsageData);
+      if (currentModelsData && el("modelsModal") && !el("modelsModal").hidden) {
+        el("modelsModalTitle").textContent = formatAccountName(currentModelsData.label || currentModelsData.id);
+      }
+    }
+
+    // ---- API Fetch ----
+    function isAuthError(err) {
+      return Boolean(err && (err.status === 401 || err.status === 403));
+    }
+
+    function extractErrorMessage(data, fallback) {
+      if (data && data.error) {
+        if (typeof data.error === "string") return data.error;
+        if (typeof data.error === "object") return data.error.message || data.error.code || fallback;
+      }
+      if (data && typeof data.message === "string" && data.message) return data.message;
+      return fallback;
+    }
+
+    async function apiFetch(url, opts) {
+      const key = getManagementKey();
+      const headers = Object.assign({ "Accept": "application/json" }, (opts && opts.headers) || {});
+      if (key) {
+        headers["Authorization"] = "Bearer " + key;
+        headers["X-Management-Key"] = key;
+      }
+      const resp = await fetch(url, Object.assign({}, opts, { headers }));
+      const text = await resp.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch (_) {}
+      if (resp.status === 401 || resp.status === 403) {
+        clearSavedManualKey();
+        const msg = extractErrorMessage(data, "未授权：需要 CPA 管理密钥认证 (" + resp.status + ")");
+        openKeyModal(msg);
+        const err = new Error(msg);
+        err.status = resp.status;
+        throw err;
+      }
+      if (!resp.ok) {
+        const msg = extractErrorMessage(data, "HTTP " + resp.status);
+        const err = new Error(msg);
+        err.status = resp.status;
+        err.code = data && data.error && typeof data.error === "object" ? (data.error.code || "") : "";
+        throw err;
+      }
+      return data || {};
+    }
+
+    // ---- Tabs, Site Filter & View Mode ----
+    function switchTab(tabId) {
+      if (!TAB_PANEL_IDS[tabId]) return;
+      document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === tabId));
+      syncTabIndicator(false);
+      if (tabId === currentTabId) {
+        updateFloatingBarsVisibility();
+        if (tabId === "usage") loadUsageStats(false, Boolean(lastUsageData));
+        return;
+      }
+
+      if (usageRefreshTimer) {
+        clearTimeout(usageRefreshTimer);
+        usageRefreshTimer = null;
+      }
+
+      currentTabId = tabId;
+      Object.entries(TAB_PANEL_IDS).forEach(([k, id]) => {
+        const p = el(id);
+        if (p) p.hidden = k !== tabId;
+      });
+
+      updateFloatingBarsVisibility();
+      if (tabId === "overview") {
+        syncSegmentedIndicator(el("siteSegmented"), true);
+        syncSegmentedIndicator(el("viewSegmented"), true);
+      } else if (tabId === "config") {
+        syncFieldHintTooltips();
+      } else if (tabId === "usage") {
+        if (lastUsageData) {
+          usageRefreshTimer = setTimeout(() => {
+            usageRefreshTimer = null;
+            if (currentTabId === "usage") loadUsageStats(false, true);
+          }, 340);
+        } else {
+          loadUsageStats(false, true);
+        }
+      }
+    }
+
+    function selectSiteFilter(value) {
+      if (siteFilter === value) return;
+      siteFilter = value;
+      document.querySelectorAll("[data-site]").forEach(btn => {
+        const active = btn.getAttribute("data-site") === value;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      syncSegmentedIndicator(el("siteSegmented"), false);
+      renderCredentialsList();
+    }
+
+    function applyViewModeButtons(instant) {
+      document.querySelectorAll("[data-view]").forEach(btn => {
+        const active = btn.getAttribute("data-view") === viewMode;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      syncSegmentedIndicator(el("viewSegmented"), Boolean(instant));
+    }
+
+    function selectViewMode(mode) {
+      if (mode !== "cards" && mode !== "list") return;
+      if (viewMode === mode) return;
+      viewMode = mode;
+      try { localStorage.setItem(VIEW_STORAGE_KEY, mode); } catch (_) {}
+      applyViewModeButtons(false);
+      renderCredentialsList();
+    }
+
+    function onAccountSearchInput() {
+      const input = el("accountSearchInput");
+      accountSearchQuery = (input ? input.value : "").trim().toLowerCase();
+      const clearBtn = el("btnClearAccountSearch");
+      if (clearBtn) clearBtn.hidden = !accountSearchQuery;
+      renderCredentialsList();
+    }
+
+    function clearAccountSearch() {
+      const input = el("accountSearchInput");
+      if (input) input.value = "";
+      accountSearchQuery = "";
+      const clearBtn = el("btnClearAccountSearch");
+      if (clearBtn) clearBtn.hidden = true;
+      renderCredentialsList();
+    }
+
+    // ---- Formatting helpers ----
+    function formatCredits(v) {
+      if (v == null || Number.isNaN(Number(v))) return "--";
+      const n = Number(v);
+      return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+    }
+
+    function formatTime(iso) {
+      if (!iso) return "--";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return iso;
+      return d.toLocaleString("zh-CN", { hour12: false, month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+    }
+
+    function formatTokens(n) {
+      const v = Number(n || 0);
+      if (v >= 1000000) return (v / 1000000).toFixed(2) + "M";
+      if (v >= 1000) return (v / 1000).toFixed(1) + "K";
+      return String(v);
+    }
+
+    function makeBadge(text, cls, withDot) {
+      const span = document.createElement("span");
+      span.className = "badge " + cls;
+      if (withDot) {
+        const dot = document.createElement("span");
+        dot.className = "badge-dot";
+        span.appendChild(dot);
+      }
+      const txt = document.createElement("span");
+      txt.textContent = text;
+      span.appendChild(txt);
+      return span;
+    }
+
+    function makeSiteBadge(site) {
+      const isOverseas = site === SITE_OVERSEAS;
+      return makeBadge(isOverseas ? "海外" : "国内", isOverseas ? "badge-intl" : "badge-cn");
+    }
+
+    function renderDailyBadge(acc) {
+      const d = acc && acc.daily_status;
+      if (!d) return makeBadge("未检测", "badge-subtle");
+      switch (d.outcome) {
+        case "claimed":
+        case "done":
+          return makeBadge(d.credit > 0 ? "已签到 +" + formatCredits(d.credit) : "今日已签", "badge-success", true);
+        case "already": return makeBadge("今日已签", "badge-success", true);
+        case "pending": return makeBadge("待签到", "badge-warning", true);
+        case "uncertain": return makeBadge("结果待确认", "badge-warning", true);
+        case "rate_limited": return makeBadge("限流未签", "badge-warning");
+        case "failed": return makeBadge("失败", "badge-danger", true);
+        case "skipped": return makeBadge("已跳过", "badge-subtle");
+        case "unsupported": return makeBadge("无签到", "badge-subtle");
+        case "inactive": return makeBadge("活动未开启", "badge-subtle");
+        case "ineligible": return makeBadge("不可用", "badge-warning");
+        default: return makeBadge(d.outcome || "--", "badge-subtle");
+      }
+    }
+
+    function isDailyCompleted(acc) {
+      return !!(acc && acc.daily_status && ["done", "already", "claimed"].includes(acc.daily_status.outcome));
+    }
+
+    // Sites without a check-in feature (Overseas) report checkin_supported:false
+    // and a synthetic "unsupported" daily status; never treat them as pending.
+    function isCheckinUnsupported(acc) {
+      return !!(acc && (acc.checkin_supported === false ||
+        (acc.daily_status && acc.daily_status.outcome === "unsupported")));
+    }
+
+    function dailyOutcomeBadge(outcome, credit) {
+      return renderDailyBadge({ daily_status: { outcome: outcome, credit: credit } });
+    }
+
+    // ---- Usage Statistics ----
+    async function loadUsageStats(refresh, silent) {
+      const btn = el("btnRefreshUsage");
+      if (btn && !silent) {
+        btn.disabled = true;
+        setButtonContent(btn, true, "刷新中...", "刷新统计", ICONS.refresh);
+      }
+      try {
+        const suffix = refresh ? "?refresh=1" : "";
+        const data = await apiFetch(MGMT_BASE + "/usage" + suffix);
+        lastUsageData = data;
+        renderUsageStats(data);
+        if (refresh) showToast("用量统计已刷新", "success");
+      } catch (err) {
+        if (el("usageGeneratedAt")) {
+          el("usageGeneratedAt").textContent = "加载失败: " + (err && err.message ? err.message : String(err));
+        }
+      } finally {
+        if (btn && !silent) {
+          setButtonContent(btn, false, "刷新中...", "刷新统计", ICONS.refresh);
+          btn.disabled = false;
+        }
+      }
+    }
+
+    function createUsageTable(columns, rows) {
+      const tbl = document.createElement("table");
+      tbl.className = "usage-table";
+      const thead = document.createElement("thead");
+      const trh = document.createElement("tr");
+      columns.forEach(c => {
+        const th = document.createElement("th");
+        th.className = c.cls || "";
+        th.textContent = c.label;
+        trh.appendChild(th);
+      });
+      thead.appendChild(trh);
+      const tbody = document.createElement("tbody");
+      rows.forEach(cells => {
+        const tr = document.createElement("tr");
+        cells.forEach((cell, i) => {
+          const td = document.createElement("td");
+          td.className = (columns[i] && columns[i].cls) || "";
+          if (cell && typeof cell === "object" && cell.nodeType) td.appendChild(cell);
+          else td.textContent = cell == null ? "-" : String(cell);
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      tbl.append(thead, tbody);
+      return tbl;
+    }
+
+    function tokenShareCell(value, max) {
+      const span = document.createElement("span");
+      span.className = "token-share-cell";
+      const bar = document.createElement("span");
+      bar.className = "inline-share-bar";
+      const fill = document.createElement("span");
+      fill.className = "inline-share-fill";
+      fill.style.width = (max > 0 ? Math.max(4, Math.round((Number(value || 0) / max) * 100)) : 0) + "%";
+      bar.appendChild(fill);
+      const val = document.createElement("span");
+      val.className = "token-share-val";
+      val.textContent = formatCredits(value);
+      span.append(bar, val);
+      return span;
+    }
+
+    function renderUsageStats(data) {
+      if (!data) return;
+      const ov = data.overview || {};
+      const rem = Number(ov.remaining_credits || 0);
+      const tot = Number(ov.total_credits || 0);
+      const used = Number(ov.used_credits || 0);
+      const remPct = tot > 0 ? Math.max(0, Math.min(100, (rem / tot) * 100)) : 0;
+      const usedPct = tot > 0 ? Math.max(0, Math.min(100 - remPct, (used / tot) * 100)) : 0;
+
+      el("usageValCredits").textContent = formatCredits(rem);
+      el("usageCreditsPct").textContent = tot > 0 ? `${remPct.toFixed(0)}% 剩余` : "--%";
+      el("usageRatioRemain").style.width = remPct.toFixed(1) + "%";
+      el("usageRatioUsed").style.width = usedPct.toFixed(1) + "%";
+      el("usageValCreditsDesc").textContent =
+        "已用 " + formatCredits(used) + " / 总计 " + formatCredits(tot) +
+        (tot > 0 ? " (" + Number(ov.usage_percent || 0).toFixed(1) + "%)" : "");
+
+      el("usageValAccounts").textContent = (ov.active_accounts || 0) + " / " + (ov.total_accounts || 0);
+      el("usageValAccountsDesc").textContent = "国内 " + (ov.cn_accounts || 0) + " · 海外 " + (ov.overseas_accounts || 0);
+
+      const checkin = data.checkin || {};
+      el("usageValCheckin").textContent = (ov.today_checked_in || 0) + " / " + (checkin.total != null ? checkin.total : (ov.total_accounts || 0));
+      el("usageValCheckinDesc").textContent =
+        "待签 " + (ov.today_pending || 0) + " · 失败 " + (ov.today_failed || 0) +
+        (ov.today_uncertain ? " · 待确认 " + ov.today_uncertain : "") +
+        (ov.today_unsupported ? " · 无签到 " + ov.today_unsupported : "");
+
+      el("usageValModels").textContent = String(ov.unique_models || 0);
+      el("usageValModelsDesc").textContent = "国内 " + (ov.cn_models || 0) + " · 海外 " + (ov.overseas_models || 0);
+
+      if (data.generated_at) {
+        el("usageGeneratedAt").textContent = "统计时间 · " + formatTime(data.generated_at) +
+          (data.day ? " · 业务日 " + data.day : "");
+      }
+
+      // Sites table
+      const sites = data.sites || [];
+      const sitesWrap = el("usageSitesWrap");
+      el("usageSitesCount").textContent = String(sites.length);
+      if (sites.length === 0) {
+        sitesWrap.innerHTML = '<div class="usage-empty">暂无站点积分数据</div>';
+      } else {
+        const maxTotal = Math.max(1, ...sites.map(s => Number(s.total || 0)));
+        const rows = sites.map(s => {
+          const total = Number(s.total || 0);
+          const remain = Number(s.remaining || 0);
+          const pct = total > 0 ? (remain / total) * 100 : 0;
+          return [
+            makeSiteBadge(s.site),
+            String(s.accounts || 0),
+            formatCredits(remain),
+            formatCredits(s.used || 0),
+            formatCredits(total),
+            tokenShareCell(remain, maxTotal),
+            pct.toFixed(0) + "%"
+          ];
+        });
+        sitesWrap.textContent = "";
+        sitesWrap.appendChild(createUsageTable([
+          { label: "站点", cls: "col-center" },
+          { label: "账号数", cls: "col-num" },
+          { label: "剩余积分", cls: "col-num" },
+          { label: "已用积分", cls: "col-num" },
+          { label: "总积分", cls: "col-num" },
+          { label: "剩余占比", cls: "col-center" },
+          { label: "剩余比例", cls: "col-num" }
+        ], rows));
+      }
+
+      // Accounts table
+      const accounts = data.accounts || [];
+      const accWrap = el("usageAccountsWrap");
+      el("usageAccountsCount").textContent = String(accounts.length);
+      if (accounts.length === 0) {
+        accWrap.innerHTML = '<div class="usage-empty">暂无账号数据</div>';
+      } else {
+        const maxTotal = Math.max(1, ...accounts.map(a => Number((a.quota && a.quota.total) || 0)));
+        const rows = accounts.map(a => {
+          const q = a.quota || {};
+          const total = Number(q.total || 0);
+          const remain = Number(q.remaining || 0);
+          const pct = total > 0 ? (remain / total) * 100 : 0;
+          const nameNode = document.createElement("span");
+          nameNode.textContent = formatAccountName(accountDisplayLabel(a));
+          if (a.error) nameNode.title = a.error;
+          const statusText = a.error ? "探测异常"
+            : (a.expired ? "令牌已过期"
+              : (a.disabled ? "已禁用" : (a.has_router_api_key ? "正常" : "缺少 Router Key")));
+          const statusNode = document.createElement("span");
+          statusNode.textContent = statusText;
+          if (a.error) statusNode.title = a.error;
+          return [
+            nameNode,
+            makeSiteBadge(a.site),
+            formatCredits(remain),
+            formatCredits(q.used || 0),
+            formatCredits(total),
+            total > 0 ? tokenShareCell(remain, maxTotal) : "-",
+            String(a.model_count || 0),
+            renderDailyBadge(a),
+            statusNode
+          ];
+        });
+        accWrap.textContent = "";
+        accWrap.appendChild(createUsageTable([
+          { label: "账号", cls: "col-left mono-cell" },
+          { label: "站点", cls: "col-center" },
+          { label: "剩余积分", cls: "col-num" },
+          { label: "已用积分", cls: "col-num" },
+          { label: "总积分", cls: "col-num" },
+          { label: "剩余占比", cls: "col-center" },
+          { label: "模型数", cls: "col-num" },
+          { label: "今日签到", cls: "col-center" },
+          { label: "状态", cls: "col-center col-muted" }
+        ], rows));
+      }
+
+      // Check-in records table
+      const records = checkin.records || [];
+      const ckWrap = el("usageCheckinWrap");
+      el("usageCheckinCount").textContent = String(records.length);
+      if (records.length === 0) {
+        ckWrap.innerHTML = '<div class="usage-empty">今日尚无签到记录</div>';
+      } else {
+        const rows = records.map(r => {
+          const nameNode = document.createElement("span");
+          nameNode.textContent = formatAccountName(r.display_name || r.email || r.phone || r.id);
+          const msgNode = document.createElement("span");
+          msgNode.className = "model-catalog-cell";
+          msgNode.textContent = r.message || "-";
+          msgNode.title = r.message || "";
+          return [
+            nameNode,
+            makeSiteBadge(r.site),
+            dailyOutcomeBadge(r.outcome, r.credit),
+            msgNode,
+            r.at ? formatTime(r.at) : "-"
+          ];
+        });
+        ckWrap.textContent = "";
+        ckWrap.appendChild(createUsageTable([
+          { label: "账号", cls: "col-left mono-cell" },
+          { label: "站点", cls: "col-center" },
+          { label: "结果", cls: "col-center" },
+          { label: "说明", cls: "col-left" },
+          { label: "时间", cls: "col-num col-muted" }
+        ], rows));
+      }
+
+      // Model catalog table
+      const models = data.models || {};
+      const modelAccounts = models.accounts || [];
+      const mWrap = el("usageModelsWrap");
+      el("usageModelsCount").textContent = String(modelAccounts.length);
+      if (modelAccounts.length === 0) {
+        mWrap.innerHTML = '<div class="usage-empty">暂无模型目录快照，登录或刷新账号后会自动缓存</div>';
+      } else {
+        const rows = modelAccounts.map(m => {
+          const nameNode = document.createElement("span");
+          nameNode.textContent = formatAccountName(m.display_name || m.email || m.phone || m.id);
+          const listCell = document.createElement("span");
+          listCell.className = "model-catalog-cell";
+          const text = (m.models || []).join(" · ");
+          listCell.textContent = text || "-";
+          listCell.title = text;
+          return [nameNode, makeSiteBadge(m.site), String(m.count || (m.models || []).length), listCell];
+        });
+        mWrap.textContent = "";
+        mWrap.appendChild(createUsageTable([
+          { label: "账号", cls: "col-left mono-cell" },
+          { label: "站点", cls: "col-center" },
+          { label: "模型数", cls: "col-num" },
+          { label: "模型目录", cls: "col-left" }
+        ], rows));
+      }
+    }
+
+    // ---- Credential Health & VaultPulse ----
+    function evaluateCredentialHealth(acc) {
+      if (!acc) return { cls: "pulse-disabled", label: "未知" };
+      if (acc.disabled) return { cls: "pulse-disabled", label: "已禁用" };
+      if (acc.error) return { cls: "pulse-problem", label: "异常" };
+      if (acc.expired) return { cls: "pulse-warning", label: "令牌过期" };
+      if (!acc.has_router_api_key) return { cls: "pulse-problem", label: "缺少 Router Key" };
+      const q = acc.quota;
+      const hasQuota = Boolean(q && Number(q.total || 0) > 0);
+      const pct = hasQuota ? Math.max(0, Math.min(100, (Number(q.remaining || 0) / Number(q.total)) * 100)) : null;
+      if (hasQuota && Number(q.remaining || 0) <= 0) return { cls: "pulse-problem", label: "额度耗尽 (0%)" };
+      if (hasQuota && pct <= 10) return { cls: "pulse-problem", label: `额度极低 (${pct.toFixed(0)}%)` };
+      if (hasQuota && pct <= 30) return { cls: "pulse-warning", label: `额度偏低 (${pct.toFixed(0)}%)` };
+      return { cls: "pulse-live", label: hasQuota ? `正常 (剩余 ${pct.toFixed(0)}%)` : "正常" };
+    }
+
+    function renderVaultPulse(accounts) {
+      const host = el("vaultPulse");
+      if (!host) return;
+      host.textContent = "";
+      if (!accounts || accounts.length === 0) {
+        const line = document.createElement("span");
+        line.className = "pulse-idle-line";
+        host.appendChild(line);
+        return;
+      }
+      accounts.forEach(acc => {
+        const health = evaluateCredentialHealth(acc);
+        const dot = document.createElement("span");
+        dot.className = "pulse-dot " + health.cls;
+        const name = formatAccountName(accountDisplayLabel(acc));
+        const tip = `${name} · ${health.label}`;
+        dot.title = tip;
+        dot.setAttribute("aria-label", tip);
+        host.appendChild(dot);
+      });
+    }
+
+    function renderHeaderMeta(allCount, activeCount, cnCount, intlCount, scheduler) {
+      const host = el("headerMeta");
+      if (!host) return;
+      host.textContent = "";
+
+      const addPart = (text, cls) => {
+        if (host.childNodes.length > 0) {
+          const dot = document.createElement("span");
+          dot.className = "meta-dot";
+          dot.textContent = "·";
+          host.appendChild(dot);
+        }
+        const span = document.createElement("span");
+        if (cls) span.className = cls;
+        span.textContent = text;
+        host.appendChild(span);
+      };
+
+      addPart(`共 ${allCount} 个凭证`, "");
+      addPart(`活跃 ${activeCount}`, activeCount > 0 ? "meta-ok" : "meta-muted");
+      addPart(`国内 ${cnCount} / 海外 ${intlCount}`, "meta-muted");
+      if (scheduler) {
+        addPart(
+          scheduler.enabled ? "自动调度运行中" : "自动调度已暂停",
+          scheduler.enabled ? "meta-ok" : "meta-warn"
+        );
+      }
+    }
+
+    // ---- Config form state & 24h Window Ruler ----
+    let savedConfigSnapshot = null;
+
+    function updateScheduleRuler(h, min) {
+      const band1 = el("rulerBandPrimary");
+      const band2 = el("rulerBandWrap");
+      const anchor = el("rulerAnchor");
+      if (!band1 || !band2 || !anchor) return;
+      const center = h + min / 60;
+      const start = center - 3;
+      const end = center + 3;
+      anchor.style.left = ((center / 24) * 100).toFixed(2) + "%";
+      if (start >= 0 && end <= 24) {
+        band1.style.left = ((start / 24) * 100).toFixed(2) + "%";
+        band1.style.width = ((6 / 24) * 100).toFixed(2) + "%";
+        band2.hidden = true;
+      } else if (start < 0) {
+        band1.style.left = "0%";
+        band1.style.width = ((end / 24) * 100).toFixed(2) + "%";
+        band2.hidden = false;
+        band2.style.left = (((24 + start) / 24) * 100).toFixed(2) + "%";
+        band2.style.width = (((-start) / 24) * 100).toFixed(2) + "%";
+      } else {
+        band1.style.left = ((start / 24) * 100).toFixed(2) + "%";
+        band1.style.width = (((24 - start) / 24) * 100).toFixed(2) + "%";
+        band2.hidden = false;
+        band2.style.left = "0%";
+        band2.style.width = (((end - 24) / 24) * 100).toFixed(2) + "%";
+      }
+    }
+
+    let fieldTooltipEl = null;
+    let fieldTooltipTarget = null;
+    let fieldTooltipShowTimer = 0;
+    let fieldTooltipHideTimer = 0;
+
+    function ensureFieldTooltip() {
+      if (fieldTooltipEl) return fieldTooltipEl;
+      fieldTooltipEl = document.createElement("div");
+      fieldTooltipEl.id = "fieldHintTooltip";
+      fieldTooltipEl.className = "field-tooltip";
+      fieldTooltipEl.setAttribute("role", "tooltip");
+      fieldTooltipEl.setAttribute("aria-hidden", "true");
+      fieldTooltipEl.addEventListener("pointerenter", () => {
+        clearTimeout(fieldTooltipHideTimer);
+      });
+      fieldTooltipEl.addEventListener("pointerleave", scheduleFieldTooltipHide);
+      document.body.appendChild(fieldTooltipEl);
+      return fieldTooltipEl;
+    }
+
+    function showFieldTooltip(target) {
+      const text = target && target.dataset ? target.dataset.tooltip : "";
+      if (!text) return;
+      fieldTooltipTarget = target;
+      const tip = ensureFieldTooltip();
+      tip.classList.remove("is-visible", "is-above", "is-below");
+      tip.textContent = text;
+      const tipW = tip.offsetWidth;
+      const tipH = tip.offsetHeight;
+      const rect = target.getBoundingClientRect();
+      const gap = 10;
+      const spaceAbove = rect.top;
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const placeAbove = spaceAbove >= tipH + gap + 8 || spaceAbove >= spaceBelow;
+      let top = placeAbove ? rect.top - tipH - gap : rect.bottom + gap;
+      top = Math.min(Math.max(8, top), window.innerHeight - tipH - 8);
+      let left = rect.left + (rect.width - tipW) / 2;
+      left = Math.min(Math.max(8, left), window.innerWidth - tipW - 8);
+      const arrowX = Math.min(Math.max(rect.left + rect.width / 2 - left, 14), tipW - 14);
+      tip.classList.add(placeAbove ? "is-above" : "is-below");
+      tip.style.left = `${left}px`;
+      tip.style.top = `${top}px`;
+      tip.style.setProperty("--arrow-x", `${arrowX}px`);
+      tip.setAttribute("aria-hidden", "false");
+      tip.classList.add("is-visible");
+    }
+
+    function hideFieldTooltip() {
+      clearTimeout(fieldTooltipShowTimer);
+      clearTimeout(fieldTooltipHideTimer);
+      fieldTooltipTarget = null;
+      if (!fieldTooltipEl) return;
+      fieldTooltipEl.classList.remove("is-visible");
+      fieldTooltipEl.setAttribute("aria-hidden", "true");
+    }
+
+    function scheduleFieldTooltipShow(target) {
+      clearTimeout(fieldTooltipHideTimer);
+      if (fieldTooltipTarget === target && fieldTooltipEl && fieldTooltipEl.classList.contains("is-visible")) return;
+      clearTimeout(fieldTooltipShowTimer);
+      fieldTooltipShowTimer = setTimeout(() => showFieldTooltip(target), 220);
+    }
+
+    function scheduleFieldTooltipHide() {
+      clearTimeout(fieldTooltipShowTimer);
+      clearTimeout(fieldTooltipHideTimer);
+      fieldTooltipHideTimer = setTimeout(hideFieldTooltip, 140);
+    }
+
+    document.addEventListener("pointerover", (event) => {
+      const hint = event.target && event.target.closest ? event.target.closest(".field-hint[data-tooltip]") : null;
+      if (hint) scheduleFieldTooltipShow(hint);
+    });
+    document.addEventListener("pointerout", (event) => {
+      const hint = event.target && event.target.closest ? event.target.closest(".field-hint[data-tooltip]") : null;
+      if (!hint) return;
+      const related = event.relatedTarget;
+      if (related && related.closest && related.closest("#fieldHintTooltip")) return;
+      scheduleFieldTooltipHide();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") hideFieldTooltip();
+    });
+    window.addEventListener("scroll", hideFieldTooltip, true);
+
+    function syncFieldHintTooltips() {
+      document.querySelectorAll(".field-row .field-hint").forEach((hint) => {
+        const text = hint.textContent.trim();
+        hint.removeAttribute("title");
+        if (!text) {
+          delete hint.dataset.tooltip;
+          return;
+        }
+        if (hint.scrollHeight > hint.clientHeight + 1) {
+          hint.dataset.tooltip = text;
+        } else {
+          delete hint.dataset.tooltip;
+        }
+      });
+    }
+
+    function updateWindowPreview(hhmm) {
+      const preview = el("windowPreview");
+      const input = el("cfgAnchorTime");
+      const m = /^(\d{1,2}):(\d{2})$/.exec((hhmm || "").trim());
+      if (!m) {
+        preview.textContent = "请输入有效 24 小时制 HH:MM（如 09:00）";
+        if (input) input.setAttribute("aria-invalid", "true");
+        return false;
+      }
+      const h = Number(m[1]), min = Number(m[2]);
+      if (h < 0 || h > 23 || min < 0 || min > 59) {
+        preview.textContent = "时间范围须在 00:00 ~ 23:59";
+        if (input) input.setAttribute("aria-invalid", "true");
+        return false;
+      }
+      if (input) input.removeAttribute("aria-invalid");
+      const pad = x => String(x).padStart(2, "0");
+      const startH = (h + 24 - 3) % 24;
+      const endH = (h + 3) % 24;
+      preview.textContent = `浮动触发窗口：${pad(startH)}:${pad(min)} ~ ${pad(endH)}:${pad(min)}`;
+      updateScheduleRuler(h, min);
+      return true;
+    }
+
+    function readConfigFormState() {
+      return {
+        cn_model_prefix: el("cfgCnPrefix").checked,
+        intl_model_prefix: el("cfgIntlPrefix").checked,
+        exclude_auto_models: el("cfgExcludeAutoModels").checked,
+        auto_checkin_enabled: el("cfgAutoEnabled").checked,
+        auto_checkin_time: el("cfgAnchorTime").value.trim(),
+        checkin_transport: el("cfgCheckinTransport").value,
+        min_credit_threshold: Number(el("cfgMinCreditThreshold").value.trim()),
+        quota_guard_ttl_seconds: Number(el("cfgQuotaGuardTTL").value.trim()),
+        max_concurrency: Number(el("cfgMaxConcurrency").value.trim())
+      };
+    }
+
+    function validateConfigForm(cur) {
+      const thresholdRaw = el("cfgMinCreditThreshold").value.trim();
+      const validThreshold = thresholdRaw !== "" && Number.isFinite(cur.min_credit_threshold) && cur.min_credit_threshold >= 0;
+      const ttlRaw = el("cfgQuotaGuardTTL").value.trim();
+      const validTTL = ttlRaw !== "" && Number.isInteger(cur.quota_guard_ttl_seconds) && cur.quota_guard_ttl_seconds >= 10 && cur.quota_guard_ttl_seconds <= 86400;
+      const concRaw = el("cfgMaxConcurrency").value.trim();
+      const validConc = concRaw !== "" && Number.isInteger(cur.max_concurrency) && cur.max_concurrency >= 1 && cur.max_concurrency <= 100;
+
+      const thresholdInput = el("cfgMinCreditThreshold");
+      if (thresholdInput) {
+        if (validThreshold) thresholdInput.removeAttribute("aria-invalid");
+        else thresholdInput.setAttribute("aria-invalid", "true");
+      }
+      const ttlInput = el("cfgQuotaGuardTTL");
+      if (ttlInput) {
+        if (validTTL) ttlInput.removeAttribute("aria-invalid");
+        else ttlInput.setAttribute("aria-invalid", "true");
+      }
+      const concInput = el("cfgMaxConcurrency");
+      if (concInput) {
+        if (validConc) concInput.removeAttribute("aria-invalid");
+        else concInput.setAttribute("aria-invalid", "true");
+      }
+
+      const preview = el("creditGuardPreview");
+      if (preview) {
+        if (!validThreshold) preview.textContent = "请输入大于等于 0 的数值";
+        else if (cur.min_credit_threshold === 0) preview.textContent = "0 表示关闭额度保护";
+        else preview.textContent = `低于 ${cur.min_credit_threshold} credits 的账号将跳过需消耗积分的模型请求`;
+      }
+      const concPreview = el("concurrencyPreview");
+      if (concPreview) {
+        concPreview.textContent = validConc
+          ? `每账号最多 ${cur.max_concurrency} 个并发上游请求`
+          : "请输入 1–100 的整数";
+      }
+      return { validThreshold, validTTL, validConc, valid: validThreshold && validTTL && validConc };
+    }
+
+    function configFormDirty() {
+      if (!savedConfigSnapshot) return true;
+      const cur = readConfigFormState();
+      return Object.keys(savedConfigSnapshot).some(k => cur[k] !== savedConfigSnapshot[k]);
+    }
+
+    function onConfigFormInput() {
+      const cur = readConfigFormState();
+      el("configPrefixWarning").hidden = cur.cn_model_prefix || cur.intl_model_prefix;
+      const overviewBanner = el("prefixWarningBanner");
+      if (overviewBanner) overviewBanner.hidden = cur.cn_model_prefix || cur.intl_model_prefix;
+      const ruler = el("scheduleRuler");
+      if (ruler) ruler.classList.toggle("is-paused", !cur.auto_checkin_enabled);
+      const validTime = updateWindowPreview(cur.auto_checkin_time);
+      const guard = validateConfigForm(cur);
+      const dirty = configFormDirty();
+      el("btnResetConfig").disabled = !dirty;
+      el("btnSaveConfig").disabled = !dirty || !validTime || !guard.valid;
+
+      const dot = el("configTabDirtyDot");
+      if (dot) {
+        const wasHidden = dot.hidden;
+        dot.hidden = !dirty;
+        if (wasHidden !== dot.hidden) syncTabIndicator(true);
+      }
+
+      const statusEl = el("configSaveStatus");
+      if (statusEl) {
+        if (!validTime) {
+          statusEl.textContent = "时间格式无效";
+          statusEl.className = "floating-bar-status is-error";
+        } else if (!guard.valid) {
+          statusEl.textContent = "额度保护或并发配置无效";
+          statusEl.className = "floating-bar-status is-error";
+        } else if (dirty) {
+          statusEl.textContent = "有未保存更改";
+          statusEl.className = "floating-bar-status is-warning";
+        } else {
+          statusEl.textContent = "配置已同步";
+          statusEl.className = "floating-bar-status";
+        }
+      }
+      syncFieldHintTooltips();
+    }
+
+    function applySchedulerToView(scheduler) {
+      if (!scheduler) return;
+      const anchor = (savedConfigSnapshot && savedConfigSnapshot.auto_checkin_time) || scheduler.anchor || "09:00";
+      let nextText = "待分配";
+      if (!scheduler.enabled) nextText = "已关闭";
+      else if (scheduler.next_slot_at) nextText = formatTime(scheduler.next_slot_at);
+      else if (scheduler.in_window) nextText = "窗口内待执行";
+
+      const lastText = scheduler.last_run_at ? `最近执行 ${formatTime(scheduler.last_run_at)}` : "尚无执行记录";
+      const nextCell = el("valNextRun");
+      if (nextCell) nextCell.textContent = nextText;
+      const hintEl = el("valScheduleHint");
+      if (hintEl) {
+        hintEl.textContent = scheduler.enabled
+          ? `基准 ${anchor} · 点击配置 →`
+          : "已暂停自动执行 · 点击开启 →";
+      }
+      const lastCell = el("valLastRun");
+      if (lastCell) lastCell.textContent = lastText;
+      const detail = el("cfgSchedulerDetail");
+      if (detail) {
+        detail.textContent = `下次调度（窗口开启或下个账号）：${nextText} · 最近执行：${lastText} · 时区 ${scheduler.timezone || "Asia/Shanghai"}`;
+      }
+      const badge = el("scheduleStatusBadge");
+      const badgeTxt = el("scheduleStatusText");
+      if (badge) badge.className = "schedule-pill " + (scheduler.enabled ? "active" : "paused");
+      if (badgeTxt) badgeTxt.textContent = scheduler.enabled ? `自动调度 ${anchor}` : "调度已暂停";
+    }
+
+    function applyConfigToForm(cfg, scheduler) {
+      if (!cfg) return;
+      savedConfigSnapshot = {
+        cn_model_prefix: cfg.cn_model_prefix !== false,
+        intl_model_prefix: cfg.intl_model_prefix !== false,
+        exclude_auto_models: cfg.exclude_auto_models === true,
+        auto_checkin_enabled: cfg.auto_checkin_enabled !== false,
+        auto_checkin_time: cfg.auto_checkin_time || "09:00",
+        checkin_transport: cfg.checkin_transport === "acp" ? "acp" : "http",
+        min_credit_threshold: Number.isFinite(Number(cfg.min_credit_threshold)) ? Number(cfg.min_credit_threshold) : 0,
+        quota_guard_ttl_seconds: Number.isFinite(Number(cfg.quota_guard_ttl_seconds)) && Number(cfg.quota_guard_ttl_seconds) > 0 ? Number(cfg.quota_guard_ttl_seconds) : 300,
+        max_concurrency: Number.isFinite(Number(cfg.max_concurrency)) && Number(cfg.max_concurrency) > 0 ? Number(cfg.max_concurrency) : 3
+      };
+      el("cfgCnPrefix").checked = savedConfigSnapshot.cn_model_prefix;
+      el("cfgIntlPrefix").checked = savedConfigSnapshot.intl_model_prefix;
+      el("cfgExcludeAutoModels").checked = savedConfigSnapshot.exclude_auto_models;
+      el("cfgAutoEnabled").checked = savedConfigSnapshot.auto_checkin_enabled;
+      el("cfgAnchorTime").value = savedConfigSnapshot.auto_checkin_time;
+      el("cfgCheckinTransport").value = savedConfigSnapshot.checkin_transport;
+      el("cfgMinCreditThreshold").value = savedConfigSnapshot.min_credit_threshold;
+      el("cfgQuotaGuardTTL").value = savedConfigSnapshot.quota_guard_ttl_seconds;
+      el("cfgMaxConcurrency").value = savedConfigSnapshot.max_concurrency;
+      el("prefixWarningBanner").hidden = savedConfigSnapshot.cn_model_prefix || savedConfigSnapshot.intl_model_prefix;
+      onConfigFormInput();
+      applySchedulerToView(scheduler);
+      syncFieldHintTooltips();
+    }
+
+    function resetConfigForm() {
+      if (savedConfigSnapshot) applyConfigToForm(savedConfigSnapshot, dashboardData && dashboardData.scheduler);
+    }
+
+    async function saveConfig() {
+      const payload = readConfigFormState();
+      const btn = el("btnSaveConfig");
+      const statusEl = el("configSaveStatus");
+      btn.disabled = true;
+      if (statusEl) {
+        statusEl.textContent = "保存中...";
+        statusEl.className = "floating-bar-status";
+      }
+      try {
+        await apiFetch(MGMT_BASE + "/settings", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        await loadDashboard(false);
+        showToast("配置已保存并同步生效", "success");
+        if (statusEl) {
+          statusEl.textContent = "已保存生效";
+          statusEl.className = "floating-bar-status is-ok";
+        }
+      } catch (err) {
+        if (!isAuthError(err)) showToast("保存失败：" + err.message, "error");
+        onConfigFormInput();
+      }
+    }
+
+    // ---- Desktop / Sync info ----
+    function appendInfoRow(host, key, val) {
+      const row = document.createElement("div");
+      row.className = "readonly-info-row";
+      const k = document.createElement("span");
+      k.className = "readonly-info-key";
+      k.textContent = key;
+      const v = document.createElement("span");
+      v.className = "readonly-info-val";
+      v.textContent = val || "--";
+      row.append(k, v);
+      host.appendChild(row);
+    }
+
+    function siteLabel(site) {
+      return site === SITE_OVERSEAS ? "海外" : (site === SITE_CN ? "国内" : "");
+    }
+
+    function renderDesktopInfo() {
+      const sw = (dashboardData && dashboardData.desktop_switch) || {};
+      const sync = (dashboardData && dashboardData.desktop_token_sync) || {};
+
+      const swHost = el("desktopSwitchInfo");
+      if (swHost) {
+        swHost.textContent = "";
+        const last = sw.last_switched_at
+          ? `${formatTime(sw.last_switched_at)}${siteLabel(sw.last_switched_site) ? " · " + siteLabel(sw.last_switched_site) : ""}${sw.last_switched_auth_id ? " · " + sw.last_switched_auth_id : ""}`
+          : "尚无切换记录";
+        appendInfoRow(swHost, "最近切换", last);
+        if (sw.recovery_error) appendInfoRow(swHost, "恢复告警", sw.recovery_error);
+        appendInfoRow(swHost, "切换日志目录", sw.journal_dir || "尚未初始化");
+      }
+
+      const syncHost = el("desktopSyncInfo");
+      if (syncHost) {
+        syncHost.textContent = "";
+        if (!sync || !sync.reason) {
+          appendInfoRow(syncHost, "最近回写", "尚未执行（刷新凭证或登录后触发）");
+        } else {
+          const head = (sync.synced ? "已回写" : "未回写") +
+            (sync.at ? " · " + formatTime(sync.at) : "") +
+            (siteLabel(sync.site) ? " · " + siteLabel(sync.site) : "") +
+            (sync.auth_id ? " · " + sync.auth_id : "");
+          appendInfoRow(syncHost, "最近回写", head);
+          const detail = [
+            sync.reason,
+            sync.config_updated ? "已更新客户端配置" : "",
+            sync.state_dir ? sync.state_dir : ""
+          ].filter(Boolean).join(" · ");
+          appendInfoRow(syncHost, "状态", detail || "--");
+          if (Array.isArray(sync.env_keys) && sync.env_keys.length > 0) {
+            appendInfoRow(syncHost, "环境字段", sync.env_keys.join(", "));
+          }
+        }
+      }
+    }
+
+    // ---- Card / List Row Builders ----
+    function accountDisplayLabel(acc) {
+      return acc.display_name || acc.email || acc.phone || acc.id || acc.auth_index || "";
+    }
+
+    // Secondary identity hints (masked phone / email) shown next to the UID so
+    // accounts without a nickname can still be told apart at a glance.
+    function accountIdentityHints(acc) {
+      const primary = String(acc.display_name || acc.email || acc.phone || "").trim().toLowerCase();
+      const hints = [];
+      if (acc.email && String(acc.email).trim().toLowerCase() !== primary) {
+        hints.push({ label: "邮箱", value: acc.email });
+      }
+      if (acc.phone && String(acc.phone).trim().toLowerCase() !== primary) {
+        hints.push({ label: "手机", value: acc.phone });
+      }
+      return hints;
+    }
+
+    function appendIdentityHints(metaLine, acc) {
+      accountIdentityHints(acc).forEach(h => {
+        const span = document.createElement("span");
+        const value = accountMaskingEnabled ? maskSensitiveSegment(h.value) : String(h.value);
+        span.textContent = `${h.label} ${value}`;
+        metaLine.appendChild(span);
+      });
+    }
+
+    function buildAccountActionButtons(acc, completedToday) {
+      const actions = document.createElement("div");
+      actions.className = "cred-actions";
+      const id = acc.id || "";
+
+      const mBtn = document.createElement("button");
+      mBtn.type = "button";
+      mBtn.className = "btn btn-secondary btn-card-action";
+      mBtn.textContent = "模型";
+      mBtn.title = "查看该账号通过 Router Key 可用的模型目录";
+      mBtn.onclick = (e) => {
+        e.stopPropagation();
+        openModelsModal(acc);
+      };
+      actions.appendChild(mBtn);
+
+      const qBtn = document.createElement("button");
+      qBtn.type = "button";
+      const qBusy = busyKeys.has("q:" + id);
+      qBtn.className = "btn btn-secondary btn-card-action" + (qBusy ? "" : " account-action-ready");
+      setButtonContent(qBtn, qBusy, "刷新中", "刷新");
+      qBtn.title = "重新探测该账号的额度快照与今日签到状态";
+      qBtn.disabled = qBusy || accountActionsLocked();
+      qBtn.onclick = (e) => {
+        e.stopPropagation();
+        refreshSingleQuota(acc);
+      };
+      actions.appendChild(qBtn);
+
+      if (isCheckinUnsupported(acc)) {
+        const hint = document.createElement("span");
+        hint.className = "cred-actions-hint";
+        hint.textContent = "无签到";
+        hint.title = "海外站点暂无签到功能";
+        actions.appendChild(hint);
+        return actions;
+      }
+
+      const dBtn = document.createElement("button");
+      dBtn.type = "button";
+      dBtn.className = "btn " + (completedToday ? "btn-secondary" : "btn-primary") + " btn-card-action";
+      const dBusy = busyKeys.has("d:" + id);
+      if (dBusy) {
+        setButtonContent(dBtn, true, "...", "...");
+      } else if (completedToday) {
+        dBtn.textContent = "已签到";
+      } else {
+        dBtn.textContent = "签到";
+      }
+      const dailyUnavailable = acc.disabled || completedToday || dBusy;
+      if (!dailyUnavailable) dBtn.className += " account-action-ready";
+      dBtn.disabled = dailyUnavailable || accountActionsLocked();
+      if (completedToday) dBtn.title = "今日已完成，无需重复操作";
+      else dBtn.title = "立即为该账号提交今日签到";
+      dBtn.onclick = (e) => {
+        e.stopPropagation();
+        runSingleDaily(acc);
+      };
+      actions.appendChild(dBtn);
+
+      const rBtn = document.createElement("button");
+      rBtn.type = "button";
+      const rBusy = busyKeys.has("r:" + id);
+      rBtn.className = "btn btn-secondary btn-card-action" + (rBusy ? "" : " account-action-ready");
+      setButtonContent(rBtn, rBusy, "续期中", "续期");
+      rBtn.title = "刷新访问令牌并按需重新换领 Router Key";
+      rBtn.disabled = rBusy || accountActionsLocked();
+      rBtn.onclick = (e) => {
+        e.stopPropagation();
+        runSingleRenew(acc);
+      };
+      actions.appendChild(rBtn);
+
+      if (acc.has_desktop_bundle) {
+        const sBtn = document.createElement("button");
+        sBtn.type = "button";
+        const sBusy = busyKeys.has("s:" + id);
+        sBtn.className = "btn btn-secondary btn-card-action" + (sBusy ? "" : " account-action-ready");
+        setButtonContent(sBtn, sBusy, "切换中", "桌面端");
+        sBtn.title = "将本机 AiWork 桌面端登录态切换为该账号（会停止并重启桌面端，失败自动回滚）";
+        sBtn.disabled = sBusy || accountActionsLocked();
+        sBtn.onclick = (e) => {
+          e.stopPropagation();
+          switchDesktopAccount(acc);
+        };
+        actions.appendChild(sBtn);
+      }
+
+      return actions;
+    }
+
+    function buildAccountStatusBadge(acc) {
+      if (acc.disabled) return makeBadge("已禁用", "badge-subtle", true);
+      if (acc.error && !acc.quota) {
+        const badge = makeBadge("探测异常", "badge-warning", true);
+        badge.title = acc.error;
+        return badge;
+      }
+      if (acc.expired) return makeBadge("Token 过期", "badge-warning", true);
+      if (!acc.has_router_api_key) {
+        const badge = makeBadge("缺 Router Key", "badge-warning", true);
+        badge.title = "未保存 Router API Key，无法转发模型请求；可续期或重新登录修复";
+        return badge;
+      }
+      if (acc.quota && Number(acc.quota.total || 0) > 0 && Number(acc.quota.remaining || 0) <= 0) {
+        return makeBadge("额度耗尽", "badge-danger", true);
+      }
+      return makeBadge("正常", "badge-success", true);
+    }
+
+    function buildAccountMetaLine(acc) {
+      const metaLine = document.createElement("div");
+      metaLine.className = "cred-meta-line";
+      const uidSpan = document.createElement("span");
+      uidSpan.textContent = "UID " + (formatEnterpriseId(acc.uid) || "--");
+      metaLine.appendChild(uidSpan);
+      appendIdentityHints(metaLine, acc);
+      if (acc.has_router_api_key) {
+        metaLine.appendChild(makeBadge("Router Key", "badge-subtle"));
+      } else {
+        metaLine.appendChild(makeBadge("缺 Router Key", "badge-warning"));
+      }
+      if (acc.has_desktop_bundle) {
+        metaLine.appendChild(makeBadge("桌面态", "badge-subtle"));
+      }
+      const modelsSpan = document.createElement("span");
+      modelsSpan.textContent = `${acc.model_count || 0} 模型`;
+      metaLine.appendChild(modelsSpan);
+      return metaLine;
+    }
+
+    function buildSelectCheckbox(acc, checkedAuthIds) {
+      const selectHit = document.createElement("label");
+      selectHit.className = "transfer-select-hit";
+      selectHit.title = "选择此账号用于导出";
+      selectHit.onclick = (e) => e.stopPropagation();
+      const selectBox = document.createElement("input");
+      selectBox.type = "checkbox";
+      selectBox.className = "wb-checkbox transfer-select";
+      selectBox.dataset.authId = acc.id || "";
+      selectBox.checked = checkedAuthIds.has(selectBox.dataset.authId);
+      selectBox.onchange = updateTransferControls;
+      selectHit.appendChild(selectBox);
+      return selectHit;
+    }
+
+    function buildQuotaBody(acc) {
+      const body = document.createElement("div");
+      body.className = "quota-body";
+
+      if (acc.quota) {
+        const q = acc.quota;
+        const remain = Number(q.remaining || 0);
+        const total = Number(q.total || 0);
+        const used = Number(q.used || 0);
+        const pct = total > 0 ? Math.max(0, Math.min(100, (remain / total) * 100)) : 0;
+
+        const row = document.createElement("div");
+        row.className = "meter-row";
+        const lblRow = document.createElement("div");
+        lblRow.className = "meter-label-row";
+        const titleEl = document.createElement("span");
+        titleEl.className = "meter-title";
+        titleEl.textContent = "剩余积分";
+        const valWrap = document.createElement("span");
+        valWrap.className = "meter-meta";
+        const credSpan = document.createElement("span");
+        credSpan.className = "meter-credits";
+        credSpan.textContent = `${formatCredits(remain)} / ${formatCredits(total)}`;
+        const pctEl = document.createElement("span");
+        pctEl.className = "meter-pct";
+        pctEl.textContent = `${pct.toFixed(0)}%`;
+        valWrap.append(credSpan, pctEl);
+        lblRow.append(titleEl, valWrap);
+
+        const track = document.createElement("div");
+        track.className = "meter-track";
+        const fill = document.createElement("div");
+        fill.className = "meter-fill " + (pct <= 10 ? "meter-fill-danger" : pct <= 30 ? "meter-fill-warning" : "meter-fill-healthy");
+        fill.style.width = pct.toFixed(1) + "%";
+        track.appendChild(fill);
+        row.append(lblRow, track);
+        body.appendChild(row);
+
+        const subRow = document.createElement("div");
+        subRow.className = "meter-sub-row";
+        const leftMeta = document.createElement("span");
+        leftMeta.textContent = "已用 " + formatCredits(used) + " · 更新 " + formatTime(q.fetched_at);
+        const rightMeta = document.createElement("span");
+        rightMeta.textContent = acc.expires_at ? ("令牌至 " + formatTime(acc.expires_at)) : (acc.status_message || "");
+        subRow.append(leftMeta, rightMeta);
+        body.appendChild(subRow);
+      } else if (acc.error) {
+        const errEl = document.createElement("div");
+        errEl.className = "quota-error-strip";
+        errEl.textContent = acc.error;
+        body.appendChild(errEl);
+      } else {
+        const idleEl = document.createElement("div");
+        idleEl.className = "quota-idle-strip";
+        idleEl.textContent = "暂未获取额度，点击刷新探测";
+        body.appendChild(idleEl);
+      }
+      return body;
+    }
+
+    function buildCredentialCard(acc, checkedAuthIds) {
+      const completedToday = isDailyCompleted(acc);
+      const card = document.createElement("div");
+      card.className = "cred-card" + (acc.disabled ? " cred-card-disabled" : "");
+      card.dataset.authId = acc.id || "";
+      card.title = "点击查看该账号的模型目录";
+      card.onclick = (e) => {
+        if (e.target && e.target.closest("button, label.transfer-select-hit, input")) return;
+        openModelsModal(acc);
+      };
+
+      const head = document.createElement("div");
+      head.className = "cred-head";
+      head.appendChild(buildSelectCheckbox(acc, checkedAuthIds));
+
+      const ident = document.createElement("div");
+      ident.className = "cred-identity";
+      const emailSpan = document.createElement("span");
+      emailSpan.className = "cred-email";
+      const rawTitle = accountDisplayLabel(acc);
+      emailSpan.textContent = formatAccountName(rawTitle);
+      emailSpan.title = accountMaskingEnabled ? "" : rawTitle;
+      ident.appendChild(emailSpan);
+      ident.appendChild(buildAccountMetaLine(acc));
+
+      const headRight = document.createElement("div");
+      headRight.style.display = "flex";
+      headRight.style.alignItems = "center";
+      headRight.style.gap = "6px";
+      headRight.style.flexShrink = "0";
+      headRight.appendChild(makeSiteBadge(acc.site));
+      headRight.appendChild(buildAccountStatusBadge(acc));
+      head.append(ident, headRight);
+      card.appendChild(head);
+
+      card.appendChild(buildQuotaBody(acc));
+
+      const footer = document.createElement("div");
+      footer.className = "cred-footer";
+      const reason = document.createElement("div");
+      reason.className = "cred-reason";
+      reason.appendChild(renderDailyBadge(acc));
+      const reasonMsg = acc.daily_status && acc.daily_status.message
+        ? acc.daily_status.message
+        : (acc.note || "");
+      if (reasonMsg) {
+        const msgSpan = document.createElement("span");
+        msgSpan.className = "cred-reason-msg";
+        msgSpan.textContent = reasonMsg;
+        msgSpan.title = reasonMsg;
+        reason.appendChild(msgSpan);
+      }
+      footer.append(reason, buildAccountActionButtons(acc, completedToday));
+      card.appendChild(footer);
+      return card;
+    }
+
+    function buildCredentialListRow(acc, checkedAuthIds) {
+      const completedToday = isDailyCompleted(acc);
+      const row = document.createElement("div");
+      row.className = "cred-list-row" + (acc.disabled ? " cred-card-disabled" : "");
+      row.dataset.authId = acc.id || "";
+      row.title = "点击查看该账号的模型目录";
+      row.onclick = (e) => {
+        if (e.target && e.target.closest("button, label.transfer-select-hit, input")) return;
+        openModelsModal(acc);
+      };
+
+      row.appendChild(buildSelectCheckbox(acc, checkedAuthIds));
+
+      const ident = document.createElement("div");
+      ident.className = "cred-identity";
+      const emailSpan = document.createElement("span");
+      emailSpan.className = "cred-email";
+      const rawTitle = accountDisplayLabel(acc);
+      emailSpan.textContent = formatAccountName(rawTitle);
+      emailSpan.title = accountMaskingEnabled ? "" : rawTitle;
+      ident.appendChild(emailSpan);
+
+      const metaLine = document.createElement("div");
+      metaLine.className = "cred-meta-line";
+      metaLine.appendChild(makeSiteBadge(acc.site));
+      metaLine.appendChild(buildAccountStatusBadge(acc));
+      const uidSpan = document.createElement("span");
+      uidSpan.textContent = "UID " + (formatEnterpriseId(acc.uid) || "--");
+      metaLine.appendChild(uidSpan);
+      appendIdentityHints(metaLine, acc);
+      const modelsSpan = document.createElement("span");
+      modelsSpan.textContent = `${acc.model_count || 0} 模型`;
+      metaLine.appendChild(modelsSpan);
+      ident.appendChild(metaLine);
+      row.appendChild(ident);
+
+      const meter = document.createElement("div");
+      meter.className = "cred-list-meter";
+      if (acc.quota) {
+        const rem = Number(acc.quota.remaining || 0);
+        const tot = Number(acc.quota.total || 0);
+        const pct = tot > 0 ? Math.max(0, Math.min(100, (rem / tot) * 100)) : 0;
+        const head = document.createElement("div");
+        head.className = "cred-list-meter-head";
+        const val = document.createElement("span");
+        val.className = "meter-credits";
+        val.textContent = `${formatCredits(rem)} / ${formatCredits(tot)}`;
+        const pctEl = document.createElement("span");
+        pctEl.className = "meter-pct";
+        pctEl.textContent = `${pct.toFixed(0)}%`;
+        head.append(val, pctEl);
+        const track = document.createElement("div");
+        track.className = "meter-track";
+        const fill = document.createElement("div");
+        fill.className = "meter-fill " + (pct <= 10 ? "meter-fill-danger" : pct <= 30 ? "meter-fill-warning" : "meter-fill-healthy");
+        fill.style.width = pct.toFixed(1) + "%";
+        track.appendChild(fill);
+        meter.append(head, track);
+      } else {
+        const txt = document.createElement("span");
+        txt.className = "meter-sub-row";
+        txt.style.color = acc.error ? "var(--viz-failure)" : "var(--text-tertiary)";
+        txt.textContent = acc.error || "暂未获取配额";
+        meter.appendChild(txt);
+      }
+      row.appendChild(meter);
+
+      const dailyWrap = document.createElement("div");
+      dailyWrap.className = "cred-list-daily";
+      dailyWrap.appendChild(renderDailyBadge(acc));
+      row.appendChild(dailyWrap);
+      row.appendChild(buildAccountActionButtons(acc, completedToday));
+      return row;
+    }
+
+    // ---- Render Dashboard ----
+    function renderCredentialsList() {
+      if (!dashboardData) return;
+      const checkedAuthIds = new Set(
+        Array.from(document.querySelectorAll(".transfer-select:checked"))
+          .map(input => input.dataset.authId)
+          .filter(Boolean)
+      );
+      const all = dashboardData.accounts || [];
+      const filtered = all.filter(a => {
+        if (siteFilter !== "all" && a.site !== siteFilter) return false;
+        if (!accountSearchQuery) return true;
+        const hay = [
+          a.display_name, a.email, a.phone, a.id, a.uid, a.note, a.file_name,
+          a.site === SITE_CN ? "国内 cn aiwork-cn" : "海外 overseas aiwork-overseas"
+        ].filter(Boolean).join(" ").toLowerCase();
+        return hay.includes(accountSearchQuery);
+      });
+
+      const container = el("credentialsContainer");
+      container.textContent = "";
+
+      if (filtered.length === 0) {
+        container.classList.remove("credentials-list");
+        container.classList.add("credentials-grid");
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        const iconBox = document.createElement("div");
+        iconBox.className = "empty-state-icon";
+        iconBox.innerHTML = ICONS.inbox;
+        const msg = document.createElement("div");
+        msg.textContent = all.length === 0
+          ? "暂无 AiWork 凭证，点击右上角「登录」用浏览器登录新账号，或在登录弹窗中捕获本机客户端登录态。"
+          : (accountSearchQuery ? "没有匹配当前搜索条件的凭证。" : "当前站点筛选下无凭证。");
+        empty.append(iconBox, msg);
+        container.appendChild(empty);
+        updateTransferControls();
+        return;
+      }
+
+      if (viewMode === "list") {
+        container.classList.remove("credentials-grid");
+        container.classList.add("credentials-list");
+        for (const acc of filtered) {
+          container.appendChild(buildCredentialListRow(acc, checkedAuthIds));
+        }
+      } else {
+        container.classList.remove("credentials-list");
+        container.classList.add("credentials-grid");
+        for (const acc of filtered) {
+          container.appendChild(buildCredentialCard(acc, checkedAuthIds));
+        }
+      }
+      updateTransferControls();
+    }
+
+    function renderDashboard() {
+      if (!dashboardData) return;
+      el("pluginVersion").textContent = "v" + (dashboardData.version || "--");
+      applyConfigToForm(dashboardData.config, dashboardData.scheduler);
+      renderDesktopInfo();
+
+      const all = dashboardData.accounts || [];
+      let cnCount = 0, intlCount = 0, activeCount = 0, remSum = 0, totSum = 0, usedSum = 0;
+      let dailyDone = 0, cnDone = 0, ovDone = 0, cnPending = 0, intlPending = 0, dailyFailed = 0, unsupportedCount = 0;
+
+      for (const a of all) {
+        const completed = isDailyCompleted(a);
+        if (a.site === SITE_CN) {
+          cnCount++;
+          // Expired credentials cannot check in today; never count them as
+          // pending work (the card shows the Token 过期 badge instead).
+          if (!a.disabled && !a.expired && !completed) cnPending++;
+        } else if (a.site === SITE_OVERSEAS) {
+          intlCount++;
+          if (isCheckinUnsupported(a)) unsupportedCount++;
+          else if (!a.disabled && !a.expired && !completed) intlPending++;
+        }
+        if (!a.disabled && !a.expired) activeCount++;
+        if (a.quota) {
+          remSum += Number(a.quota.remaining || 0);
+          totSum += Number(a.quota.total || 0);
+          usedSum += Number(a.quota.used || 0);
+        }
+        if (completed) {
+          dailyDone++;
+          if (a.site === SITE_CN) cnDone++;
+          else if (a.site === SITE_OVERSEAS) ovDone++;
+        } else if (isCheckinUnsupported(a)) {
+          unsupportedCount++;
+        } else if (a.daily_status && (a.daily_status.outcome === "failed" || a.daily_status.outcome === "rate_limited")) {
+          dailyFailed++;
+        }
+      }
+
+      el("tabCountOverview").textContent = String(all.length);
+      el("siteCntAll").textContent = String(all.length);
+      el("siteCntCn").textContent = String(cnCount);
+      el("siteCntIntl").textContent = String(intlCount);
+      renderHeaderMeta(all.length, activeCount, cnCount, intlCount, dashboardData.scheduler);
+      renderVaultPulse(all);
+
+      lastToolbarCounts = { cnCount, cnPending, intlCount, intlPending, intlUnsupported: unsupportedCount };
+      updateToolbarButtons(cnCount, cnPending, intlCount, intlPending, unsupportedCount);
+
+      const remPct = totSum > 0 ? Math.max(0, Math.min(100, (remSum / totSum) * 100)) : 0;
+      const usedPct = totSum > 0 ? Math.max(0, 100 - remPct) : 0;
+      el("valCreditsPct").textContent = totSum > 0 ? `${remPct.toFixed(0)}% 剩余` : "--%";
+      el("overviewRatioRemain").style.width = remPct.toFixed(1) + "%";
+      el("overviewRatioUsed").style.width = usedPct.toFixed(1) + "%";
+
+      el("valTotalCreds").textContent = String(all.length);
+      el("valTotalDesc").textContent = `国内 ${cnCount} · 海外 ${intlCount} · 活跃 ${activeCount}`;
+      el("valTotalCredits").textContent = formatCredits(remSum);
+      el("valCreditsDesc").textContent = totSum > 0
+        ? `已用 ${formatCredits(usedSum)} / 总额度 ${formatCredits(totSum)}`
+        : "总额度 --";
+      const dailyDenom = Math.max(0, all.length - unsupportedCount);
+      el("valDailyDone").textContent = `${dailyDone} / ${dailyDenom}`;
+      el("valDailyDesc").textContent = all.length === 0
+        ? "暂无账号"
+        : `国内已签 ${cnDone} · 海外已签 ${ovDone}` +
+          (dailyFailed > 0 ? ` · 失败 ${dailyFailed}` : "") +
+          (unsupportedCount > 0 ? ` · 无签到 ${unsupportedCount}` : "");
+
+      renderCredentialsList();
+      syncAllIndicators(true);
+    }
+
+    // ---- Account Models Modal ----
+    function openModelsModal(acc) {
+      const id = acc.id || "";
+      const label = accountDisplayLabel(acc);
+      currentModelsData = { id, label, site: acc.site, prefix: "", models: [], count: 0 };
+      el("modelsSearchInput").value = "";
+      el("modelsModalTitle").textContent = formatAccountName(label);
+      const siteBadge = el("modelsSiteBadge");
+      siteBadge.textContent = acc.site === SITE_OVERSEAS ? "海外" : "国内";
+      siteBadge.className = "badge " + (acc.site === SITE_OVERSEAS ? "badge-intl" : "badge-cn");
+      el("modelsPrefixBadge").textContent = "加载中...";
+      el("modelsListBody").innerHTML = '<div class="models-loading-state"><span class="btn-spinner"></span><span>正在通过 Router Key 查询模型目录...</span></div>';
+      el("modelsSourceInfo").textContent = "--";
+      openModalEl(el("modelsModal"));
+      loadAccountModels(id, false);
+    }
+
+    function closeModelsModal() {
+      closeModalEl(el("modelsModal"));
+    }
+
+    function refreshCurrentAccountModels() {
+      if (!currentModelsData || !currentModelsData.id) return;
+      loadAccountModels(currentModelsData.id, true);
+    }
+
+    async function loadAccountModels(id, refresh) {
+      const btn = el("btnRefreshModels");
+      if (btn) {
+        btn.disabled = true;
+        setButtonContent(btn, true, "刷新中", "刷新", ICONS.refresh);
+      }
+      if (refresh) {
+        el("modelsListBody").innerHTML = '<div class="models-loading-state"><span class="btn-spinner"></span><span>正在刷新账号模型目录...</span></div>';
+      }
+      try {
+        const data = await apiFetch(MGMT_BASE + "/models?auth_id=" + encodeURIComponent(id));
+        const accounts = data.accounts || [];
+        const item = accounts.find(a => a.id === id) || accounts[0];
+        if (!item) throw new Error("未找到该账号的模型数据");
+        currentModelsData = {
+          id,
+          label: item.display_name || item.email || item.phone || id,
+          site: item.site || (currentModelsData && currentModelsData.site) || SITE_CN,
+          prefix: item.prefix || "",
+          models: Array.isArray(item.models) ? item.models : [],
+          count: item.count || 0,
+          error: item.error || ""
+        };
+        el("modelsModalTitle").textContent = formatAccountName(currentModelsData.label);
+        const siteBadge = el("modelsSiteBadge");
+        siteBadge.textContent = currentModelsData.site === SITE_OVERSEAS ? "海外" : "国内";
+        siteBadge.className = "badge " + (currentModelsData.site === SITE_OVERSEAS ? "badge-intl" : "badge-cn");
+        if (currentModelsData.error) {
+          el("modelsPrefixBadge").textContent = "查询失败";
+          el("modelsSourceInfo").textContent = "加载失败";
+          const listEl = el("modelsListBody");
+          listEl.textContent = "";
+          const errBox = document.createElement("div");
+          errBox.className = "models-loading-state";
+          errBox.style.color = "var(--danger-color)";
+          errBox.textContent = "加载模型失败：" + currentModelsData.error;
+          listEl.appendChild(errBox);
+          return;
+        }
+        el("modelsPrefixBadge").textContent = currentModelsData.prefix ? ("前缀 " + currentModelsData.prefix) : "无前缀";
+        el("modelsSourceInfo").textContent = `${currentModelsData.models.length} 个模型 · 实时路由查询`;
+        renderModelsList();
+      } catch (err) {
+        if (!isAuthError(err)) {
+          el("modelsPrefixBadge").textContent = "查询失败";
+          el("modelsSourceInfo").textContent = "加载失败";
+          const listEl = el("modelsListBody");
+          listEl.textContent = "";
+          const errBox = document.createElement("div");
+          errBox.className = "models-loading-state";
+          errBox.style.color = "var(--danger-color)";
+          errBox.textContent = "加载模型失败：" + err.message;
+          listEl.appendChild(errBox);
+        }
+      } finally {
+        if (btn) {
+          setButtonContent(btn, false, "刷新中", "刷新", ICONS.refresh);
+          btn.disabled = false;
+        }
+      }
+    }
+
+    function renderModelsList() {
+      const listEl = el("modelsListBody");
+      if (!currentModelsData || !Array.isArray(currentModelsData.models)) {
+        listEl.innerHTML = '<div class="models-loading-state">暂无模型</div>';
+        return;
+      }
+      const all = currentModelsData.models;
+      const kw = (el("modelsSearchInput").value || "").trim().toLowerCase();
+      const items = all.filter(m => !kw || String(m).toLowerCase().includes(kw));
+
+      listEl.textContent = "";
+      if (items.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "models-loading-state";
+        empty.textContent = all.length === 0 ? "该账号暂无可发现的模型" : "没有匹配的模型";
+        listEl.appendChild(empty);
+        return;
+      }
+
+      for (const fullId of items) {
+        const row = document.createElement("div");
+        row.className = "model-row";
+        row.title = "点击复制 " + fullId;
+        row.onclick = async () => {
+          const ok = await copyText(fullId);
+          if (ok) showToast("已复制 " + fullId, "info");
+          else showToast("复制失败，请手动复制", "error");
+        };
+
+        const main = document.createElement("div");
+        main.className = "model-main";
+        const idLine = document.createElement("div");
+        idLine.className = "model-id-line";
+        const idEl = document.createElement("span");
+        idEl.className = "model-id";
+        idEl.textContent = fullId;
+        idLine.appendChild(idEl);
+        const sub = document.createElement("div");
+        sub.className = "model-sub";
+        sub.textContent = "点击复制完整模型 ID";
+        main.append(idLine, sub);
+
+        const right = document.createElement("div");
+        right.className = "model-right";
+        const copyIcon = document.createElement("span");
+        copyIcon.style.display = "inline-flex";
+        copyIcon.innerHTML = ICONS.copy;
+        right.appendChild(copyIcon);
+
+        row.append(main, right);
+        listEl.appendChild(row);
+      }
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeModelsModal();
+        closeKeyModal();
+        closeTransferModal();
+        closeLoginModal();
+      }
+    });
+
+    // ---- Browser Login (OAuth Device Flow) & Local Capture ----
+    let loginSite = SITE_CN;
+    let loginFlow = null;
+    let loginTimer = null;
+
+    function selectLoginSite(site) {
+      if (loginFlow) return;
+      if (site !== SITE_CN && site !== SITE_OVERSEAS) return;
+      loginSite = site;
+      document.querySelectorAll("[data-login-site]").forEach(btn => {
+        const active = btn.getAttribute("data-login-site") === site;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      syncSegmentedIndicator(el("loginSiteSegmented"), false);
+    }
+
+    function stopLoginTimer() {
+      if (loginTimer) {
+        clearTimeout(loginTimer);
+        loginTimer = null;
+      }
+    }
+
+    function updateLoginControls() {
+      const busy = Boolean(loginFlow);
+      const startBtn = el("btnLoginStart");
+      if (startBtn) {
+        startBtn.disabled = busy;
+        setButtonContent(startBtn, busy, "登录进行中...", "发起浏览器登录", ICONS.spark);
+      }
+      document.querySelectorAll("[data-login-site]").forEach(btn => {
+        btn.disabled = busy;
+      });
+      const spinner = el("loginStepSpinner");
+      if (spinner) spinner.hidden = !busy;
+      const flowBox = el("loginFlowBox");
+      if (flowBox) flowBox.hidden = !busy;
+    }
+
+    function openLoginModal() {
+      openModalEl(el("loginModal"));
+      syncSegmentedIndicator(el("loginSiteSegmented"), true);
+      updateLoginControls();
+    }
+
+    function closeLoginModal() {
+      closeModalEl(el("loginModal"));
+    }
+
+    async function copyLoginLink() {
+      const value = el("loginLink") ? el("loginLink").value : "";
+      if (!value) return;
+      const ok = await copyText(value);
+      showToast(ok ? "授权链接已复制" : "复制失败，请手动复制", ok ? "info" : "error");
+    }
+
+    async function copyLoginCode() {
+      const value = el("loginCode") ? el("loginCode").textContent.trim() : "";
+      if (!value) return;
+      const ok = await copyText(value);
+      showToast(ok ? "用户码已复制" : "复制失败，请手动复制", ok ? "info" : "error");
+    }
+
+    function scheduleLoginPoll() {
+      stopLoginTimer();
+      if (!loginFlow) return;
+      const interval = Math.max(2, Number(loginFlow.interval_seconds || 5)) * 1000;
+      const flowId = loginFlow.flow_id;
+      loginTimer = setTimeout(() => pollLoginOnce(flowId), interval);
+    }
+
+    function resetLoginResult() {
+      const box = el("loginResultBox");
+      if (box) {
+        box.hidden = true;
+        box.classList.remove("is-warn");
+      }
+      const flags = el("loginResultFlags");
+      if (flags) flags.textContent = "";
+      const warn = el("loginResultWarnings");
+      if (warn) {
+        warn.textContent = "";
+        warn.hidden = true;
+      }
+    }
+
+    function renderLoginResult(acc, warnings) {
+      const box = el("loginResultBox");
+      const hasWarn = (warnings && warnings.length > 0) || acc.router_key_ok === false || acc.pooled === false;
+      box.classList.toggle("is-warn", hasWarn);
+      const title = el("loginResultTitle");
+      title.textContent = `${acc.updated ? "已更新账号" : "已新增账号"} · ${formatAccountName(acc.display_name || acc.email || acc.phone || acc.id)}${siteLabel(acc.site) ? "（" + siteLabel(acc.site) + "）" : ""}`;
+      const flags = el("loginResultFlags");
+      flags.textContent = "";
+      flags.appendChild(acc.verified
+        ? makeBadge("身份已验证", "badge-success", true)
+        : makeBadge("身份未验证", "badge-danger", true));
+      flags.appendChild(acc.router_key_ok
+        ? makeBadge("Router Key 可用", "badge-success", true)
+        : makeBadge("Router Key 校验失败", "badge-warning", true));
+      flags.appendChild(acc.pooled
+        ? makeBadge("已入池", "badge-success", true)
+        : makeBadge("未确认入池", "badge-warning", true));
+      flags.appendChild(makeBadge(`模型 ${acc.model_count || 0} 个`, "badge-subtle"));
+      if (acc.quota_summary) flags.appendChild(makeBadge("额度 " + acc.quota_summary, "badge-subtle"));
+      if (acc.expires_at) flags.appendChild(makeBadge("令牌至 " + formatTime(acc.expires_at), "badge-subtle"));
+      const warnNode = el("loginResultWarnings");
+      if (warnings && warnings.length > 0) {
+        warnNode.textContent = "警告：" + warnings.join("；");
+        warnNode.hidden = false;
+      } else {
+        warnNode.textContent = "";
+        warnNode.hidden = true;
+      }
+      box.hidden = false;
+    }
+
+    function handleLoginCompleted(res) {
+      const acc = res.account || {};
+      const warnings = res.warnings || [];
+      loginFlow = null;
+      stopLoginTimer();
+      updateLoginControls();
+      renderLoginResult(acc, warnings);
+      const name = formatAccountName(acc.display_name || acc.email || acc.phone || acc.id);
+      if (warnings.length > 0) {
+        showToast(`登录完成但存在告警：${name}（${warnings[0]}）`, "info");
+      } else {
+        showToast(`登录完成并已入池：${name}`, "success");
+      }
+      loadDashboard(false).catch(() => {});
+      if (currentTabId === "usage") loadUsageStats(false, true).catch(() => {});
+    }
+
+    async function pollLoginOnce(flowId) {
+      loginTimer = null;
+      if (!loginFlow || loginFlow.flow_id !== flowId) return;
+      try {
+        const res = await apiFetch(MGMT_BASE + "/login/poll", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ flow_id: flowId })
+        });
+        if (!loginFlow || loginFlow.flow_id !== flowId) return;
+        if (res.status === "pending") {
+          if (res.interval_seconds) loginFlow.interval_seconds = res.interval_seconds;
+          const remain = el("loginRemain");
+          if (remain) remain.textContent = `有效期至 ${formatTime(res.expires_at || loginFlow.expires_at)}，确认后自动完成`;
+          scheduleLoginPoll();
+          return;
+        }
+        if (res.status === "completed") {
+          handleLoginCompleted(res);
+          return;
+        }
+        if (res.status === "expired") {
+          const step = el("loginStep");
+          if (step) step.textContent = "授权已过期，请重新点击「发起浏览器登录」。";
+          loginFlow = null;
+          stopLoginTimer();
+          updateLoginControls();
+          const flowBox = el("loginFlowBox");
+          if (flowBox) flowBox.hidden = false;
+          return;
+        }
+        scheduleLoginPoll();
+      } catch (err) {
+        if (!loginFlow || loginFlow.flow_id !== flowId) return;
+        if (err.status === 404) {
+          const step = el("loginStep");
+          if (step) step.textContent = "登录流程已结束或失效，请重新发起。";
+          loginFlow = null;
+          stopLoginTimer();
+          updateLoginControls();
+          const flowBox = el("loginFlowBox");
+          if (flowBox) flowBox.hidden = false;
+          return;
+        }
+        if (isAuthError(err)) {
+          stopLoginTimer();
+          loginFlow = null;
+          updateLoginControls();
+          return;
+        }
+        // Transient failures (network, 502 pool_admission_failed) keep polling:
+        // the backend keeps the granted token and retries saving on the next poll.
+        const step = el("loginStep");
+        if (step) step.textContent = "轮询未完成：" + err.message + "（稍后自动重试）";
+        scheduleLoginPoll();
+      }
+    }
+
+    async function startBrowserLogin() {
+      if (loginFlow) return;
+      const site = loginSite;
+      resetLoginResult();
+      const step = el("loginStep");
+      const flowBox = el("loginFlowBox");
+      if (step) step.textContent = "正在向 AiWork 申请设备授权码...";
+      const linkInput = el("loginLink");
+      if (linkInput) linkInput.value = "";
+      const openLink = el("loginOpen");
+      if (openLink) openLink.href = "#";
+      const codeEl = el("loginCode");
+      if (codeEl) codeEl.textContent = "------";
+      const remain = el("loginRemain");
+      if (remain) remain.textContent = "";
+      if (flowBox) flowBox.hidden = false;
+      const startBtn = el("btnLoginStart");
+      if (startBtn) startBtn.disabled = true;
+      try {
+        const flow = await apiFetch(MGMT_BASE + "/login/start", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ site })
+        });
+        loginFlow = flow;
+        const url = flow.verification_uri_complete || flow.verification_uri || "";
+        if (linkInput) linkInput.value = url;
+        if (openLink) openLink.href = url || "#";
+        if (codeEl) codeEl.textContent = flow.user_code || "";
+        if (remain) remain.textContent = flow.expires_at ? `有效期至 ${formatTime(flow.expires_at)}，确认后自动完成` : "确认后自动完成";
+        if (step) step.textContent = "请在浏览器中打开授权页并确认登录（可反复发起，逐个添加多个账号）。";
+        updateLoginControls();
+        scheduleLoginPoll();
+      } catch (err) {
+        loginFlow = null;
+        stopLoginTimer();
+        if (step) {
+          step.textContent = isAuthError(err)
+            ? "未授权：请先点击右上角「密钥」完成认证。"
+            : "发起登录失败：" + err.message;
+        }
+        updateLoginControls();
+        if (flowBox) flowBox.hidden = false;
+        if (!isAuthError(err)) showToast("发起登录失败：" + err.message, "error");
+      }
+    }
+
+    async function cancelBrowserLogin() {
+      const flowId = loginFlow && loginFlow.flow_id;
+      const step = el("loginStep");
+      if (step) step.textContent = "正在取消登录流程...";
+      loginFlow = null;
+      stopLoginTimer();
+      updateLoginControls();
+      const flowBox = el("loginFlowBox");
+      if (flowBox) flowBox.hidden = true;
+      if (!flowId) return;
+      try {
+        await apiFetch(MGMT_BASE + "/login/cancel", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ flow_id: flowId })
+        });
+      } catch (_) {}
+      if (step) step.textContent = "";
+    }
+
+    function setCaptureResult(msg) {
+      const node = el("captureResult");
+      if (node) node.textContent = msg || "";
+      const nodeCfg = el("captureResultConfig");
+      if (nodeCfg) nodeCfg.textContent = msg || "";
+    }
+
+    async function captureLocal(site, btn) {
+      if (toolbarBusy()) return;
+      if (btn) btn.disabled = true;
+      const label = site === SITE_OVERSEAS ? "海外" : "国内";
+      try {
+        const res = await apiFetch(MGMT_BASE + "/capture-local", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ site })
+        });
+        const name = formatAccountName(res.display_name || res.email || res.phone || res.uid || res.id || "");
+        const warnings = res.warnings || [];
+        const warnText = warnings.length ? "；警告：" + warnings.join("；") : "";
+        const msg = `已捕获${label}客户端登录态并保存：${name}${warnText}`;
+        setCaptureResult(msg);
+        showToast(msg, warnings.length ? "info" : "success");
+        await loadDashboard(false);
+      } catch (err) {
+        if (!isAuthError(err)) {
+          const msg = "捕获" + label + "客户端失败：" + err.message;
+          setCaptureResult(msg);
+          showToast(msg, "error");
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    // ---- Actions ----
+    async function loadDashboard(liveRefresh) {
+      const suffix = liveRefresh ? "?refresh=1" : "";
+      const data = await apiFetch(MGMT_BASE + "/dashboard" + suffix);
+      dashboardData = data;
+      renderDashboard();
+      return data;
+    }
+
+    async function refreshAllAccounts() {
+      if (toolbarBusy()) return;
+      activeBatchOp = "refresh";
+      updateToolbarButtons();
+      try {
+        await loadDashboard(true);
+        showToast("已刷新全部账号配额与今日签到状态", "success");
+      } catch (err) {
+        if (!isAuthError(err)) showToast("刷新失败：" + err.message, "error");
+      } finally {
+        activeBatchOp = null;
+        renderDashboard();
+      }
+    }
+
+    async function refreshPanelStatus() {
+      if (toolbarBusy()) return;
+      if (currentTabId === "config" && configFormDirty()) {
+        showToast("配置有未保存更改，请先保存或重置后再刷新状态", "info");
+        return;
+      }
+      await refreshAllAccounts();
+      if (currentTabId === "usage") await loadUsageStats(false, true);
+    }
+
+    async function refreshSingleQuota(acc) {
+      const id = acc.id || "";
+      if (!id || accountActionsLocked() || busyKeys.has("q:" + id)) return;
+      busyKeys.add("q:" + id);
+      renderDashboard();
+      try {
+        const res = await apiFetch(MGMT_BASE + "/credits", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ auth_ids: [id] })
+        });
+        await loadDashboard(false);
+        const item = (res.results && res.results[0]) || {};
+        if (item.ok === false) {
+          showToast("刷新配额失败：" + (item.message || item.code || "未知错误"), "error");
+        } else {
+          showToast("配额已刷新" + (item.summary ? "：" + item.summary : ""), "success");
+        }
+      } catch (err) {
+        if (!isAuthError(err)) showToast("刷新配额失败：" + err.message, "error");
+      } finally {
+        busyKeys.delete("q:" + id);
+        renderDashboard();
+      }
+    }
+
+    function checkinOutcome(item) {
+      if (!item) return "";
+      if (item.result === "already_handled_today") return "already";
+      return (item.record && item.record.result) || item.result || "";
+    }
+
+    async function runSingleDaily(acc) {
+      const id = acc.id || "";
+      if (!id || accountActionsLocked() || busyKeys.has("d:" + id)) return;
+      busyKeys.add("d:" + id);
+      renderDashboard();
+      try {
+        const res = await apiFetch(MGMT_BASE + "/checkin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ auth_ids: [id] })
+        });
+        await loadDashboard(false);
+        const item = (res.results && res.results[0]) || {};
+        const rec = item.record || {};
+        const outcome = checkinOutcome(item);
+        const ok = ["claimed", "done", "already"].includes(outcome);
+        const msg = rec.message || item.result || outcome || "已完成";
+        showToast(`${formatAccountName(accountDisplayLabel(acc))}: ${msg}`, ok ? "success" : (outcome === "failed" || outcome === "rate_limited" ? "error" : "info"));
+      } catch (err) {
+        if (!isAuthError(err)) showToast("执行签到失败：" + err.message, "error");
+      } finally {
+        busyKeys.delete("d:" + id);
+        renderDashboard();
+      }
+    }
+
+    async function runSingleRenew(acc) {
+      const id = acc.id || "";
+      if (!id || accountActionsLocked() || busyKeys.has("r:" + id)) return;
+      busyKeys.add("r:" + id);
+      renderDashboard();
+      try {
+        const res = await apiFetch(MGMT_BASE + "/renew", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ auth_ids: [id] })
+        });
+        await loadDashboard(false);
+        const item = (res.results && res.results[0]) || {};
+        if (item.ok) {
+          showToast("续期成功" + (item.expires_at ? "，新过期时间 " + formatTime(item.expires_at) : ""), "success");
+        } else {
+          showToast("续期失败：" + (item.message || item.code || "未知错误"), "error");
+        }
+      } catch (err) {
+        if (!isAuthError(err)) showToast("续期失败：" + err.message, "error");
+      } finally {
+        busyKeys.delete("r:" + id);
+        renderDashboard();
+      }
+    }
+
+    async function switchDesktopAccount(acc) {
+      const id = acc.id || "";
+      if (!id || accountActionsLocked() || busyKeys.has("s:" + id)) return;
+      const confirmed = confirm("将切换本机 AiWork 桌面端登录态到该账号（会停止并重启桌面端，失败自动回滚）。继续？");
+      if (!confirmed) return;
+      busyKeys.add("s:" + id);
+      renderDashboard();
+      try {
+        await apiFetch(MGMT_BASE + "/switch-desktop", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ auth_id: id })
+        });
+        await loadDashboard(false);
+        showToast("已切换本机桌面端登录态", "success");
+      } catch (err) {
+        if (!isAuthError(err)) showToast("切换桌面端失败：" + err.message, "error");
+      } finally {
+        busyKeys.delete("s:" + id);
+        renderDashboard();
+      }
+    }
+
+    async function runBatch(label, site) {
+      if (toolbarBusy()) return;
+      const accounts = (dashboardData && dashboardData.accounts) || [];
+      const ids = accounts
+        .filter(a => a.site === site && !a.disabled && !isDailyCompleted(a))
+        .map(a => a.id)
+        .filter(Boolean);
+      if (ids.length === 0) {
+        showToast("没有待签到的账号", "info");
+        return;
+      }
+      activeBatchOp = "checkin:" + site;
+      updateToolbarButtons();
+      try {
+        const res = await apiFetch(MGMT_BASE + "/checkin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ auth_ids: ids })
+        });
+        await loadDashboard(false);
+        const results = res.results || [];
+        const okCount = results.filter(r => ["claimed", "done", "already"].includes(checkinOutcome(r))).length;
+        const toastType = okCount === results.length ? "success" : (okCount === 0 ? "error" : "info");
+        showToast(`${label}完成：处理 ${results.length} 个，成功/已完成 ${okCount} 个`, toastType);
+      } catch (err) {
+        if (!isAuthError(err)) showToast(`${label}失败：` + err.message, "error");
+      } finally {
+        activeBatchOp = null;
+        renderDashboard();
+      }
+    }
+
+    async function exportSelectedAccounts() {
+      if (toolbarBusy()) return;
+      const accountIds = Array.from(document.querySelectorAll(".transfer-select:checked"))
+        .map(input => input.dataset.authId).filter(Boolean);
+      if (accountIds.length === 0) { showToast("请先勾选要导出的账号", "error"); return; }
+      const includeBundle = Boolean(el("exportIncludeBundle") && el("exportIncludeBundle").checked);
+      if (includeBundle) {
+        const confirmed = confirm("导出将包含 desktop_bundle（含 identity_proof_secret 等高危凭据），仅用于受信任的迁移。继续？");
+        if (!confirmed) return;
+      }
+      activeTransferOp = "export";
+      refreshToolbarButtons();
+      try {
+        const data = await apiFetch(MGMT_BASE + "/transfer/export", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ auth_ids: accountIds, include_desktop_bundle: includeBundle })
+        });
+        const accounts = data.accounts || [];
+        const envelope = {
+          schema: data.schema || "cpa-aiwork-transfer/v1",
+          exported_at: data.exported_at || new Date().toISOString(),
+          accounts
+        };
+        const blob = new Blob([JSON.stringify(envelope, null, 2)], { type: "application/json;charset=utf-8" });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "cpa-aiwork-accounts.json";
+        link.click();
+        URL.revokeObjectURL(link.href);
+        document.querySelectorAll(".transfer-select:checked").forEach(input => {
+          input.checked = false;
+        });
+        showToast(`已导出 ${accounts.length} 个账号${includeBundle ? "（含桌面态）" : ""}`, "success");
+      } catch (err) { if (!isAuthError(err)) showToast("导出失败：" + err.message, "error"); }
+      finally {
+        activeTransferOp = null;
+        refreshToolbarButtons();
+      }
+    }
+
+    let pendingTransferPayload = null;
+    let pendingTransferPreview = [];
+
+    function setTransferModalError(message) {
+      const box = el("transferModalError");
+      if (!box) return;
+      box.textContent = message || "";
+      box.hidden = !message;
+    }
+
+    function closeTransferModal() {
+      closeModalEl(el("transferModal"));
+      pendingTransferPayload = null;
+      pendingTransferPreview = [];
+      setTransferModalError("");
+    }
+
+    function transferActionMeta(action) {
+      switch (action) {
+        case "add": return { label: "新增", cls: "badge-success" };
+        case "update": return { label: "更新", cls: "badge-warning" };
+        case "duplicate": return { label: "重复", cls: "badge-subtle" };
+        default: return { label: "无效", cls: "badge-danger" };
+      }
+    }
+
+    function transferRowLabel(item, index) {
+      const parts = [];
+      if (item.display_name) parts.push(item.display_name);
+      if (item.email) parts.push(item.email);
+      if (item.phone) parts.push(item.phone);
+      if (item.uid) parts.push("UID " + item.uid);
+      return parts.length ? parts.join(" · ") : `记录 ${index + 1}`;
+    }
+
+    function renderTransferPreview() {
+      const list = el("transferPreviewList");
+      if (!list) return;
+      list.textContent = "";
+      pendingTransferPreview.forEach((item, index) => {
+        const importable = item.action === "add" || item.action === "update";
+        const row = document.createElement("label");
+        row.className = "transfer-preview-row" + (importable ? "" : " unimportable");
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.className = "wb-checkbox transfer-preview-select";
+        box.dataset.index = String(index);
+        box.disabled = !importable;
+        box.checked = importable;
+        box.onchange = updateTransferConfirmState;
+        row.appendChild(box);
+
+        const name = document.createElement("span");
+        name.className = "transfer-preview-name";
+        name.textContent = formatAccountName(transferRowLabel(item, index));
+        if (item.file_name) name.title = item.file_name;
+        row.appendChild(name);
+
+        if (item.site) row.appendChild(makeSiteBadge(item.site));
+
+        const meta = transferActionMeta(item.action);
+        row.appendChild(makeBadge(meta.label, meta.cls));
+
+        const problem = document.createElement("span");
+        problem.className = "transfer-preview-problem";
+        problem.textContent = item.error
+          ? item.error
+          : (item.action === "duplicate"
+            ? "文件内重复记录"
+            : (item.has_router_api_key ? "含 Router Key · 令牌至 " + formatTime(item.expires_at) : "缺少 Router Key · 令牌至 " + formatTime(item.expires_at)));
+        row.appendChild(problem);
+        list.appendChild(row);
+      });
+      const total = pendingTransferPreview.length;
+      const importable = pendingTransferPreview.filter(item => item.action === "add" || item.action === "update").length;
+      el("transferPreviewTotal").textContent = String(total);
+      el("transferPreviewImportable").textContent = String(importable);
+      updateTransferConfirmState();
+    }
+
+    function selectedTransferIndexes() {
+      return Array.from(document.querySelectorAll(".transfer-preview-select:checked"))
+        .map(input => Number(input.dataset.index))
+        .filter(index => Number.isInteger(index));
+    }
+
+    function updateTransferConfirmState() {
+      const selected = selectedTransferIndexes();
+      const button = el("btnTransferConfirm");
+      if (button) button.disabled = toolbarBusy() || !pendingTransferPayload || selected.length === 0;
+      const summary = el("transferPreviewSummary");
+      if (summary) summary.textContent = `已选择 ${selected.length} 条记录`;
+      const selectAll = el("transferSelectAll");
+      if (selectAll) {
+        const importable = pendingTransferPreview.filter(item => item.action === "add" || item.action === "update").length;
+        selectAll.checked = importable > 0 && selected.length === importable;
+        selectAll.indeterminate = selected.length > 0 && selected.length < importable;
+      }
+    }
+
+    function toggleTransferSelectAll(checked) {
+      document.querySelectorAll(".transfer-preview-select:not(:disabled)")
+        .forEach((input) => { input.checked = Boolean(checked); });
+      updateTransferConfirmState();
+    }
+
+    async function importAccountsFromFile(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = "";
+      if (!file) return;
+      if (toolbarBusy()) return;
+      activeTransferOp = "preview";
+      refreshToolbarButtons();
+      try {
+        const text = await file.text();
+        let payload;
+        try {
+          payload = JSON.parse(text);
+        } catch (_) {
+          throw new Error("导入内容不是合法 JSON");
+        }
+        const preview = await apiFetch(MGMT_BASE + "/transfer/preview", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+        });
+        pendingTransferPayload = payload;
+        pendingTransferPreview = preview.items || [];
+        const badge = el("transferSourceBadge");
+        if (badge) badge.textContent = file.name;
+        setTransferModalError("");
+        renderTransferPreview();
+        openModalEl(el("transferModal"));
+      } catch (err) {
+        if (!isAuthError(err)) showToast("导入预览失败：" + err.message, "error");
+      } finally {
+        activeTransferOp = null;
+        refreshToolbarButtons();
+      }
+    }
+
+    async function confirmTransferImport() {
+      if (toolbarBusy() || !pendingTransferPayload) return;
+      const indexes = selectedTransferIndexes();
+      if (indexes.length === 0) { setTransferModalError("请至少选择一条可导入记录"); return; }
+      activeTransferOp = "import";
+      refreshToolbarButtons();
+      setTransferModalError("");
+      try {
+        const result = await apiFetch(MGMT_BASE + "/transfer/import", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ payload: pendingTransferPayload, indexes })
+        });
+        closeTransferModal();
+        await loadDashboard(false);
+        const parts = [`新增 ${result.imported || 0} 条`];
+        if (result.updated) parts.push(`更新 ${result.updated || 0} 条`);
+        if (result.skipped) parts.push(`跳过 ${result.skipped || 0} 条`);
+        if (result.invalid) parts.push(`无效 ${result.invalid || 0} 条`);
+        showToast("导入完成：" + parts.join("，"), "success");
+      } catch (err) {
+        if (!isAuthError(err)) setTransferModalError(err.message);
+      } finally {
+        activeTransferOp = null;
+        refreshToolbarButtons();
+      }
+    }
+
+    // ---- Boot ----
+    window.addEventListener("resize", () => {
+      syncAllIndicators(true);
+      syncFieldHintTooltips();
+    });
+    if (typeof ResizeObserver === "function") {
+      const indicatorObserver = new ResizeObserver(() => syncAllIndicators(true));
+      ["tabsStrip", "siteSegmented", "viewSegmented", "loginSiteSegmented"].forEach(id => {
+        const node = el(id);
+        if (node) indicatorObserver.observe(node);
+      });
+    }
+
+    async function initializeApp() {
+      updateMaskButton();
+      applyViewModeButtons(true);
+      updateToolbarButtons();
+      updateLoginControls();
+      updateFloatingBarsVisibility();
+      syncAllIndicators(true);
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => syncAllIndicators(true)).catch(() => {});
+      }
+      const key = getManagementKey();
+      if (!key) {
+        el("credentialsContainer").innerHTML =
+          '<div class="empty-state"><div class="empty-state-icon">' + ICONS.inbox +
+          '</div><div>未授权：等待连接 CPA 管理接口，请点击右上角「密钥」完成认证。</div></div>';
+        el("headerMeta").innerHTML = '<span class="meta-muted">未授权：请配置 CPA Management Key</span>';
+        openKeyModal("未授权：请填写 CPA Management Key");
+        return;
+      }
+      dashboardLoading = true;
+      updateToolbarButtons();
+      try {
+        const data = await loadDashboard(false);
+        if (data && data.accounts && data.accounts.some(a => !a.quota && !a.disabled)) {
+          await loadDashboard(true).catch(() => {});
+        }
+        loadUsageStats(false, true).catch(() => {});
+      } catch (err) {
+        if (!isAuthError(err)) {
+          const msg = err && err.message ? err.message : "无法连接管理接口";
+          el("headerMeta").innerHTML = '<span class="meta-warn">加载失败：' + escapeHTML(msg) + '</span>';
+          el("credentialsContainer").innerHTML =
+            '<div class="empty-state"><div class="empty-state-icon">' + ICONS.inbox +
+            '</div><div>加载失败：' + escapeHTML(msg) + '</div></div>';
+        }
+      } finally {
+        dashboardLoading = false;
+        if (dashboardData) renderDashboard();
+        else updateToolbarButtons();
+      }
+    }
+
+    initializeApp();
+  </script>
+</body>
+</html>
