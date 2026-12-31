@@ -5953,13 +5953,15 @@
       };
       actions.appendChild(rBtn);
 
-      if (acc.has_desktop_bundle) {
+      {
         const sBtn = document.createElement("button");
         sBtn.type = "button";
         const sBusy = busyKeys.has("s:" + id);
         sBtn.className = "btn btn-secondary btn-card-action" + (sBusy ? "" : " account-action-ready");
         setButtonContent(sBtn, sBusy, "切换中", "桌面端");
-        sBtn.title = "将本机 AiWork 桌面端登录态切换为该账号（会停止并重启桌面端，失败自动回滚）";
+        sBtn.title = acc.has_desktop_bundle
+          ? "将本机 AiWork 桌面端登录态切换为该账号（会停止并重启桌面端，失败自动回滚）"
+          : "将本机 AiWork 桌面端切换为该账号（由凭据令牌合成桌面登录态，无需桌面端登录过；会停止并重启桌面端，失败自动回滚）";
         sBtn.disabled = sBusy || accountActionsLocked();
         sBtn.onclick = (e) => {
           e.stopPropagation();

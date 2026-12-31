@@ -1093,18 +1093,15 @@ func TestSwitchDesktopRejectsIncompleteBundle(t *testing.T) {
 		mutate func(cred *Credential)
 		code   string
 	}{
-		{"no bundle", func(c *Credential) { c.DesktopBundle = nil }, "desktop_bundle_incomplete"},
+		// Note: a nil bundle no longer fails — switchDesktop synthesizes the
+		// login state (TestSwitchDesktopSynthesizesBundleForDeviceCodeLogin).
+		// active_login / login_provenance / identity_proof_secret are optional
+		// since v0.3.7: the current desktop build leaves them empty.
 		{"missing auth json", func(c *Credential) { c.DesktopBundle.AuthJSON = nil }, "desktop_bundle_incomplete"},
 		{"auth json without entries", func(c *Credential) { c.DesktopBundle.AuthJSON = []byte(`{"entries":[]}`) }, "desktop_bundle_incomplete"},
-		{"missing proof secret", func(c *Credential) { c.DesktopBundle.IdentityProofSecret = "" }, "desktop_bundle_incomplete"},
 		{"missing access token", func(c *Credential) { c.Auth.AccessToken = "" }, "desktop_bundle_incomplete"},
 		{"missing refresh token", func(c *Credential) { c.Auth.RefreshToken = "" }, "desktop_bundle_incomplete"},
 		{"missing router key", func(c *Credential) { c.Auth.RouterAPIKey = "" }, "desktop_bundle_incomplete"},
-		{"missing active login", func(c *Credential) { c.DesktopBundle.ActiveLogin = nil }, "desktop_bundle_incomplete"},
-		{"missing proof credential ref", func(c *Credential) {
-			c.DesktopBundle.LoginProvenance = map[string]any{"provider": "dtcoder_gateway"}
-			c.DesktopBundle.Identity = map[string]any{"user_id": c.UID}
-		}, "desktop_bundle_incomplete"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1122,6 +1119,168 @@ func TestSwitchDesktopRejectsIncompleteBundle(t *testing.T) {
 				t.Fatal("incomplete bundle must be rejected before process control")
 			}
 		})
+	}
+}
+
+// TestSwitchDesktopSynthesizesBundleForDeviceCodeLogin: a credential created
+// through device-code login has no desktop_bundle (nothing was ever captured
+// from a desktop login); the switch must synthesize the desktop login state
+// from the credential itself instead of refusing.
+func TestSwitchDesktopSynthesizesBundleForDeviceCodeLogin(t *testing.T) {
+	now := time.Date(2026, 12, 30, 6, 0, 0, 0, time.UTC)
+	defer fixedNow(now)()
+
+	site, _ := SelectSite(SiteCN)
+	acctA := dsAcctA()
+	acctB := dsAcctB()
+	destHome := t.TempDir()
+	proofVarA := dsWriteState(t, destHome, site, acctA)
+
+	cred := dsCapturedCredential(t, site, acctB)
+	cred.DesktopBundle = nil // device-code login: nothing ever captured
+	cred.Auth.AccessToken = "at-synthetic"
+	cred.Auth.RefreshToken = "rt-synthetic"
+	cred.Auth.RouterAPIKey = "rk-synthetic"
+	cred.Auth.ExpiresAt = FormatExpiresAt(time.Unix(1798614489, 0))
+
+	host := newFakeHost()
+	host.addAuth("idx-b", "b.json", cred)
+	ops := &fakeSwitchOps{}
+	svc, _ := dsNewService(t, ops)
+
+	res, apiErr := dsCallSwitch(t, svc, host, map[string]any{
+		"auth_id":      cred.ID(),
+		"home_dir":     destHome,
+		"app_data_dir": filepath.Join(destHome, "AppData", "Roaming"),
+		"restart":      true,
+	})
+	if apiErr != nil {
+		t.Fatalf("synthetic switch failed: %v", apiErr)
+	}
+	var resp desktopSwitchResponse
+	decodeManagementJSON(t, res, &resp)
+	if !resp.Switched || resp.DryRun || resp.BundleSource != "synthetic" {
+		t.Fatalf("unexpected response: %+v", resp)
+	}
+	if stops, starts := ops.counts(); stops != 1 || starts != 1 {
+		t.Fatalf("expected one stop and one start, got stop=%d start=%d", stops, starts)
+	}
+	if len(resp.Warnings) == 0 {
+		t.Fatal("synthetic switch must surface its warnings")
+	}
+
+	stateDir := dsStateDir(destHome, site)
+	// auth.json: synthesized entry for the target account, template fields
+	// cloned from the previous login.
+	authRaw := dsRead(t, filepath.Join(stateDir, "auth.json"))
+	if bytes.Contains(authRaw, []byte(acctA.UID)) {
+		t.Fatalf("auth.json must not reference the previous account: %s", authRaw)
+	}
+	var authDoc struct {
+		Entries []map[string]any `json:"entries"`
+	}
+	if err := json.Unmarshal(authRaw, &authDoc); err != nil || len(authDoc.Entries) != 1 {
+		t.Fatalf("synthesized auth.json is not a single-entry document: %v", err)
+	}
+	entry := authDoc.Entries[0]
+	if entry["user_id"] != cred.UID || entry["distribution"] != site.Distribution ||
+		entry["auth_env"] != site.OwnerScope || entry["provider"] != "aiwork-router" ||
+		entry["channel"] != "prod" || entry["base_url"] != strings.TrimSuffix(site.RouterBaseURL, "/v1") {
+		t.Fatalf("synthesized entry fields wrong: %+v", entry)
+	}
+	if intField(entry, "expires_at") != time.Unix(1798614489, 0).Unix() {
+		t.Fatalf("synthesized entry expiry wrong: %v", entry["expires_at"])
+	}
+	if entry["version"] != "v1.26504.0-08f1adb" {
+		t.Fatalf("entry template fields must be cloned from the existing auth.json: %+v", entry)
+	}
+
+	// config.json: active_login absent, identity synthesized from the
+	// credential while unrelated diagnostics keys survive.
+	cfg := dsReadJSON(t, filepath.Join(stateDir, "config.json"))
+	aiwork := dsSub(t, cfg, "aiwork")
+	if _, present := aiwork["active_login"]; present {
+		t.Fatalf("synthetic switch must not write active_login: %+v", aiwork["active_login"])
+	}
+	identity := dsSub(t, dsSub(t, cfg, "diagnostics"), "identity")
+	if identity["user_id"] != cred.UID {
+		t.Fatalf("identity not switched: %+v", identity)
+	}
+	if v, ok := identity["login_provenance"].(map[string]any); !ok || len(v) != 0 {
+		t.Fatalf("synthetic login_provenance must be empty: %#v", identity["login_provenance"])
+	}
+	if identity["account_isolation_configured"] != true {
+		t.Fatalf("unrelated diagnostics keys must survive: %#v", identity)
+	}
+	if identity["nick_name"] != acctB.Nick || identity["email"] != acctB.Email {
+		t.Fatalf("identity must carry the credential display fields: %#v", identity)
+	}
+
+	// .env: credential tokens written under the fixed names, previous proof
+	// keys untouched.
+	env := parseDotEnv(dsRead(t, filepath.Join(stateDir, ".env")))
+	for key, want := range map[string]string{
+		"AGENTIX_CONFIG_AIWORK_EXTERNAL_AUTH_CLIENT_ID":      acctB.ClientID,
+		"AGENTIX_CONFIG_DTCODER_EXTERNAL_AUTH_ACCESS_TOKEN":  "at-synthetic",
+		"AGENTIX_CONFIG_DTCODER_EXTERNAL_AUTH_REFRESH_TOKEN": "rt-synthetic",
+		"AGENTIX_CONFIG_DTCODER_EXTERNAL_AUTH_EXPIRES_AT":    "1798614489",
+		"AGENTIX_CONFIG_MODELS_AIWORK_ROUTER_API_KEY":        "rk-synthetic",
+	} {
+		if env[key] != want {
+			t.Fatalf(".env %s: want %q got %q", key, want, env[key])
+		}
+	}
+	if env[proofVarA] != acctA.ProofSecret {
+		t.Fatal("previously stored identity proof key should not be destroyed")
+	}
+	if entries := dsJournalEntries(t, svc); len(entries) != 0 {
+		t.Fatalf("journal must be removed after commit, found %v", entries)
+	}
+
+	// Round trip: recapture yields the target account with a minimal bundle.
+	recaptured, err := CaptureLocal(site.ID, CaptureOptions{HomeDir: destHome})
+	if err != nil {
+		t.Fatalf("recapture after synthetic switch failed: %v", err)
+	}
+	got := recaptured.Credential
+	if got.UID != cred.UID || got.Auth.AccessToken != "at-synthetic" {
+		t.Fatalf("recaptured credential mismatch: %+v", got.Auth)
+	}
+	if got.DesktopBundle == nil || len(got.DesktopBundle.AuthJSON) == 0 || got.DesktopBundle.IdentityProofSecret != "" {
+		t.Fatalf("recaptured bundle should carry only the synthesized auth.json: %+v", got.DesktopBundle)
+	}
+}
+
+// TestSynthesizeDesktopBundleWithoutTemplate covers the cold-start case: no
+// prior auth.json exists, so the entry uses default registration fields and
+// reports a warning.
+func TestSynthesizeDesktopBundleWithoutTemplate(t *testing.T) {
+	now := time.Date(2026, 12, 30, 6, 0, 0, 0, time.UTC)
+	site, _ := SelectSite(SiteCN)
+	cred := dsCapturedCredential(t, site, dsAcctB())
+
+	bundle, warnings, err := synthesizeDesktopBundle(t.TempDir(), site, cred, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(warnings) == 0 {
+		t.Fatal("missing template must be reported as a warning")
+	}
+	var doc struct {
+		Entries []map[string]any `json:"entries"`
+	}
+	if err := json.Unmarshal(bundle.AuthJSON, &doc); err != nil || len(doc.Entries) != 1 {
+		t.Fatalf("bundle auth_json is not a single-entry document: %v", err)
+	}
+	entry := doc.Entries[0]
+	if entry["version"] != nil {
+		t.Fatalf("no template stamp expected without a template auth.json: %+v", entry)
+	}
+	if entry["user_id"] != cred.UID || entry["distribution"] != site.Distribution {
+		t.Fatalf("entry identity fields wrong: %+v", entry)
+	}
+	if intField(entry, "expires_at") != cred.ExpiresAt().Unix() {
+		t.Fatalf("entry expiry wrong: %v", entry["expires_at"])
 	}
 }
 

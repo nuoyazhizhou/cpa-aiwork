@@ -202,6 +202,7 @@ type desktopSwitchResponse struct {
 	AuthID           string                    `json:"auth_id"`
 	Site             string                    `json:"site"`
 	StateDir         string                    `json:"state_dir"`
+	BundleSource     string                    `json:"bundle_source,omitempty"` // "captured" or "synthetic"
 	Files            []desktopSwitchFileResult `json:"files"`
 	EnvKeys          []string                  `json:"env_keys"`
 	StoppedProcesses []string                  `json:"stopped_processes,omitempty"`
@@ -381,6 +382,58 @@ func sha256Hex(data []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// synthesizeDesktopBundle builds a minimal desktop login bundle from the
+// credential itself, for accounts that were never logged in through this
+// machine's desktop app (device-code logins). The desktop keeps its tokens in
+// .env under the fixed AGENTIX_CONFIG_AIWORK_EXTERNAL_AUTH_* names and its
+// auth.json entries carry no secrets — only registration fields the credential
+// already knows. The entry template (version/channel/provider stamps) is
+// cloned from the existing auth.json when one is present. The identity proof
+// secret of a real desktop login cannot be synthesized, and the current
+// desktop build no longer populates active_login/login_provenance, so both are
+// omitted.
+func synthesizeDesktopBundle(stateDir string, site Site, cred Credential, now time.Time) (*DesktopBundle, []string, error) {
+	warnings := []string{}
+	entry := map[string]any{}
+	if raw, err := os.ReadFile(filepath.Join(stateDir, "auth.json")); err == nil && json.Valid(raw) {
+		var doc struct {
+			Entries []map[string]any `json:"entries"`
+		}
+		if json.Unmarshal(raw, &doc) == nil && len(doc.Entries) > 0 {
+			for k, v := range doc.Entries[0] {
+				entry[k] = v
+			}
+			warnings = append(warnings, "synthetic login state cloned the entry template from the existing auth.json")
+		} else {
+			warnings = append(warnings, "existing auth.json is missing or invalid; the synthetic entry uses default registration fields")
+		}
+	} else {
+		warnings = append(warnings, "no existing auth.json found; the synthetic entry uses default registration fields")
+	}
+	entry["user_id"] = cred.UID
+	entry["distribution"] = site.Distribution
+	entry["auth_env"] = site.OwnerScope
+	entry["provider"] = "aiwork-router"
+	entry["channel"] = "prod"
+	entry["base_url"] = strings.TrimSuffix(strings.TrimSpace(site.RouterBaseURL), "/v1")
+	if cred.ExpiresAt().IsZero() {
+		entry["expires_at"] = now.Unix()
+		warnings = append(warnings, "credential has no expires_at; the synthetic entry expiry defaults to now")
+	} else {
+		entry["expires_at"] = cred.ExpiresAt().Unix()
+	}
+	authJSON, err := json.MarshalIndent(map[string]any{"entries": []map[string]any{entry}}, "", "  ")
+	if err != nil {
+		return nil, warnings, failure("internal_error", "cannot encode the synthetic auth.json", 500)
+	}
+	authJSON = append(authJSON, '\n')
+	return &DesktopBundle{
+		AuthJSON:        authJSON,
+		ActiveLogin:     map[string]any{},
+		LoginProvenance: map[string]any{},
+	}, warnings, nil
+}
+
 // ---- Planning --------------------------------------------------------------
 
 type stateFileRead struct {
@@ -504,9 +557,10 @@ func validateDesktopBundle(cred Credential, site Site, bundle *DesktopBundle) er
 	if len(bytes.TrimSpace(bundle.AuthJSON)) == 0 || !json.Valid(bundle.AuthJSON) {
 		return failure("desktop_bundle_incomplete", "desktop_bundle.auth_json is missing or invalid; recapture the account", 409)
 	}
-	if strings.TrimSpace(bundle.IdentityProofSecret) == "" {
-		return failure("desktop_bundle_incomplete", "desktop_bundle.identity_proof_secret is missing; recapture the account", 409)
-	}
+	// active_login / login_provenance / identity_proof_secret are optional:
+	// the current desktop build leaves active_login and login_provenance empty
+	// and switching synthesizes its own login state when the credential was
+	// never captured from a desktop login.
 	if strings.TrimSpace(cred.Auth.AccessToken) == "" {
 		return failure("desktop_bundle_incomplete", "credential has no access_token; refresh the account before switching", 409)
 	}
@@ -660,29 +714,53 @@ func buildDesktopSwitchPlan(stateDir string, site Site, cred Credential, bundle 
 	}
 
 	activeLogin := cloneAnyMap(bundle.ActiveLogin)
-	if len(activeLogin) == 0 {
-		return nil, failure("desktop_bundle_incomplete", "desktop_bundle.active_login is missing; recapture the account", 409)
+	if len(activeLogin) > 0 {
+		if owner := stringField(activeLogin, "owner_distribution"); owner != "" && owner != site.OwnerScope {
+			return nil, failure("site_mismatch", "the desktop login belongs to a different AiWork site", 409)
+		}
+		aiworkMap["active_login"] = activeLogin
+	} else {
+		// The current desktop build leaves active_login empty; drop any stale
+		// record from the previous login instead of keeping it half-valid.
+		delete(aiworkMap, "active_login")
 	}
-	if owner := stringField(activeLogin, "owner_distribution"); owner != "" && owner != site.OwnerScope {
-		return nil, failure("site_mismatch", "the desktop login belongs to a different AiWork site", 409)
+
+	diag, err := ensureMapField(cfg, "diagnostics")
+	if err != nil {
+		return nil, invalid("diagnostics")
 	}
-	aiworkMap["active_login"] = activeLogin
 
 	identity := cloneAnyMap(bundle.Identity)
 	loginProvenance := cloneAnyMap(bundle.LoginProvenance)
 	if len(identity) == 0 {
 		if len(loginProvenance) == 0 {
-			return nil, failure("desktop_bundle_incomplete", "desktop_bundle.login_provenance is missing; recapture the account", 409)
-		}
-		identity = map[string]any{
-			"user_id":          cred.UID,
-			"login_provenance": cloneAnyMap(loginProvenance),
-		}
-		if cred.DisplayName != "" {
-			identity["nick_name"] = cred.DisplayName
-		}
-		if cred.Email != "" {
-			identity["email"] = cred.Email
+			// Synthetic login state: build the identity from the credential,
+			// preserving unrelated keys (e.g. account_isolation_configured)
+			// already recorded in the state's config.json.
+			identity = cloneAnyMap(identityField(diag, "identity"))
+			if identity == nil {
+				identity = map[string]any{}
+			}
+			delete(identity, "login_provenance")
+			identity["user_id"] = cred.UID
+			if cred.DisplayName != "" {
+				identity["nick_name"] = cred.DisplayName
+			}
+			if cred.Email != "" {
+				identity["email"] = cred.Email
+			}
+			identity["login_provenance"] = map[string]any{}
+		} else {
+			identity = map[string]any{
+				"user_id":          cred.UID,
+				"login_provenance": cloneAnyMap(loginProvenance),
+			}
+			if cred.DisplayName != "" {
+				identity["nick_name"] = cred.DisplayName
+			}
+			if cred.Email != "" {
+				identity["email"] = cred.Email
+			}
 		}
 	} else {
 		if uid := stringField(identity, "user_id"); uid != "" && uid != cred.UID {
@@ -707,14 +785,8 @@ func buildDesktopSwitchPlan(stateDir string, site Site, cred Credential, bundle 
 			proofRef = credentialRef(lp)
 		}
 	}
-	if proofRef == "" {
-		return nil, failure("desktop_bundle_incomplete", "desktop_bundle.login_provenance has no credential_ref; recapture the account", 409)
-	}
-	upserts[proofRef] = bundle.IdentityProofSecret
-
-	diag, err := ensureMapField(cfg, "diagnostics")
-	if err != nil {
-		return nil, invalid("diagnostics")
+	if proofRef != "" && strings.TrimSpace(bundle.IdentityProofSecret) != "" {
+		upserts[proofRef] = bundle.IdentityProofSecret
 	}
 	diag["identity"] = identity
 
@@ -962,11 +1034,27 @@ func (s *Service) switchDesktop(req desktopSwitchRequest, cred Credential, site 
 	if info, err := os.Stat(stateDir); err != nil || !info.IsDir() {
 		return desktopSwitchResponse{}, failure("state_dir_missing", fmt.Sprintf("%s was not found; log in to %s before switching", site.StateDirName, site.Name), 404)
 	}
-	if err := validateDesktopBundle(cred, site, cred.DesktopBundle); err != nil {
+	bundle := cred.DesktopBundle
+	bundleSource := "captured"
+	var synthWarnings []string
+	if bundle == nil || !bundleHasContent(bundle) {
+		// Accounts created through device-code login never carry a
+		// desktop_bundle (nothing was ever captured from a desktop login).
+		// Synthesize the login state from the credential instead of refusing.
+		synth, warns, synthErr := synthesizeDesktopBundle(stateDir, site, cred, now)
+		if synthErr != nil {
+			return desktopSwitchResponse{}, synthErr
+		}
+		bundle = synth
+		bundleSource = "synthetic"
+		synthWarnings = warns
+	} else if err := validateDesktopBundle(cred, site, bundle); err != nil {
+		// A captured bundle that fails validation (mismatched site/uid,
+		// missing auth_json) must fail hard so the user recaptures it.
 		return desktopSwitchResponse{}, err
 	}
 	// Validate everything before stopping the desktop app.
-	plan, err := buildDesktopSwitchPlan(stateDir, site, cred, cred.DesktopBundle, now)
+	plan, err := buildDesktopSwitchPlan(stateDir, site, cred, bundle, now)
 	if err != nil {
 		return desktopSwitchResponse{}, err
 	}
@@ -977,12 +1065,13 @@ func (s *Service) switchDesktop(req desktopSwitchRequest, cred Credential, site 
 			AuthID:           cred.ID(),
 			Site:             site.ID,
 			StateDir:         stateDir,
+			BundleSource:     bundleSource,
 			Files:            plan.fileResults(),
 			EnvKeys:          plan.EnvKeys,
 			DesktopStarted:   false,
 			DesktopExe:       site.DesktopExe,
 			ReloadGeneration: plan.ReloadGeneration,
-			Warnings:         plan.Warnings,
+			Warnings:         append(append([]string(nil), synthWarnings...), plan.Warnings...),
 		}, nil
 	}
 
@@ -992,12 +1081,23 @@ func (s *Service) switchDesktop(req desktopSwitchRequest, cred Credential, site 
 		return desktopSwitchResponse{}, failure("desktop_stop_failed", "cannot stop the AiWork desktop processes: "+stopErr.Error(), 502)
 	}
 	// Re-read after the desktop stopped: it may flush state while exiting.
-	plan, err = buildDesktopSwitchPlan(stateDir, site, cred, cred.DesktopBundle, now)
+	if bundleSource == "synthetic" {
+		// Rebuild against the auth.json the desktop flushed on exit so the
+		// entry template stays current.
+		synth, warns, synthErr := synthesizeDesktopBundle(stateDir, site, cred, now)
+		if synthErr != nil {
+			_, _ = ops.Start(site, appData)
+			return desktopSwitchResponse{}, synthErr
+		}
+		bundle = synth
+		synthWarnings = warns
+	}
+	plan, err = buildDesktopSwitchPlan(stateDir, site, cred, bundle, now)
 	if err != nil {
 		_, _ = ops.Start(site, appData)
 		return desktopSwitchResponse{}, err
 	}
-	warnings := append([]string(nil), plan.Warnings...)
+	warnings := append(append([]string(nil), synthWarnings...), plan.Warnings...)
 
 	journal := &switchJournal{
 		Path:      s.switchJournalPath(site, stateDir),
@@ -1082,6 +1182,7 @@ func (s *Service) switchDesktop(req desktopSwitchRequest, cred Credential, site 
 		AuthID:           cred.ID(),
 		Site:             site.ID,
 		StateDir:         stateDir,
+		BundleSource:     bundleSource,
 		Files:            plan.fileResults(),
 		EnvKeys:          plan.EnvKeys,
 		StoppedProcesses: stopped,
