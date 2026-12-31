@@ -98,7 +98,9 @@ jobs:
           else
             (cd pkg && zip -q "../${name}.zip" "cpa-aiwork.${{ matrix.ext }}")
           fi
-          sha256sum "${name}.zip" > "${name}.sha256"
+          # Git Bash marks binary mode with "*"; strip it so the line matches
+          # the canonical "<sha256>  <file>" format the store expects.
+          sha256sum "${name}.zip" | sed 's/ \* /  /' > "${name}.sha256"
           unzip -l "${name}.zip" 2>/dev/null || /c/Windows/System32/tar.exe -tf "${name}.zip"
           ls -la
 
