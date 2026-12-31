@@ -712,6 +712,18 @@ func buildDesktopSwitchPlan(stateDir string, site Site, cred Credential, bundle 
 	if Allowed(cred.ExchangeURL) {
 		routerAuth["exchange_url"] = cred.ExchangeURL
 	}
+	// The worker daemon validates aiwork.router_auth strictly and exits with
+	// code 2 ("missing field `mode`") on an incomplete section: fill the full
+	// shape the desktop writes on its own logins when fields are absent.
+	if _, ok := routerAuth["mode"]; !ok {
+		routerAuth["mode"] = "external"
+	}
+	if _, ok := routerAuth["provider_ids"]; !ok {
+		routerAuth["provider_ids"] = []any{"aiwork-router"}
+	}
+	if _, ok := routerAuth["login_env"]; !ok {
+		routerAuth["login_env"] = "prod"
+	}
 
 	activeLogin := cloneAnyMap(bundle.ActiveLogin)
 	if len(activeLogin) > 0 {

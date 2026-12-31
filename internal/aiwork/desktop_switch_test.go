@@ -1284,6 +1284,62 @@ func TestSynthesizeDesktopBundleWithoutTemplate(t *testing.T) {
 	}
 }
 
+// TestDesktopSwitchPlanCreatesCompleteRouterAuth: the worker daemon validates
+// aiwork.router_auth strictly and exits with code 2 ("missing field `mode`")
+// on an incomplete section, so a plan that creates the section from scratch
+// must carry the full shape the desktop writes on its own logins.
+func TestDesktopSwitchPlanCreatesCompleteRouterAuth(t *testing.T) {
+	now := time.Date(2026, 12, 30, 6, 0, 0, 0, time.UTC)
+	defer fixedNow(now)()
+
+	site, _ := SelectSite(SiteOverseas)
+	cred := dsCapturedCredential(t, site, dsAcctB())
+	cred.DesktopBundle = nil // synthetic login state
+	stateDir := t.TempDir()
+	mustWrite := func(name, content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(stateDir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mustWrite("config.json", "{\"config_protocol_version\":\"1.1\"}\n")
+	mustWrite(".env", "")
+	mustWrite("auth.json", "{\"entries\":[]}\n")
+	mustWrite(".config-reload-generation.json", "{\"generation\":1}\n")
+
+	bundle, _, err := synthesizeDesktopBundle(stateDir, site, cred, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := buildDesktopSwitchPlan(stateDir, site, cred, bundle, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg map[string]any
+	if err := json.Unmarshal(plan.Files[0].After, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	aiwork, ok := cfg["aiwork"].(map[string]any)
+	if !ok {
+		t.Fatalf("aiwork section not created: %#v", cfg["aiwork"])
+	}
+	ra, ok := aiwork["router_auth"].(map[string]any)
+	if !ok {
+		t.Fatalf("router_auth section not created: %#v", aiwork["router_auth"])
+	}
+	if ra["mode"] != "external" || ra["login_env"] != "prod" {
+		t.Fatalf("router_auth required fields missing: %#v", ra)
+	}
+	ids, ok := ra["provider_ids"].([]any)
+	if !ok || len(ids) != 1 || ids[0] != "aiwork-router" {
+		t.Fatalf("router_auth.provider_ids wrong: %#v", ra["provider_ids"])
+	}
+	if ra["service_base_url"] != strings.TrimSuffix(site.RouterBaseURL, "/v1") ||
+		ra["exchange_url"] != site.AuthBaseURL+"/api/v1/router/apikey/exchange" {
+		t.Fatalf("router_auth endpoints wrong: %#v", ra)
+	}
+}
+
 func TestSwitchDesktopRequestValidation(t *testing.T) {
 	now := time.Date(2026, 12, 30, 6, 0, 0, 0, time.UTC)
 	defer fixedNow(now)()
