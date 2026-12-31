@@ -133,6 +133,12 @@ func (s *Service) authRefresh(ctx context.Context, raw []byte, call func(string,
 //     before declaring reauth_required.
 //   - Finalize: the winning pair is written back to the other holders so they
 //     stay logged in (desktop .env + reload generation bump).
+//
+// Phases A/B and the write-back apply ONLY to desktop-shared credentials
+// (captured from or previously switched onto the desktop). A panel-login
+// session is the plugin's own grant: AiWork keeps other sessions alive, so
+// there is nothing to absorb and pushing the pair onto the desktop would
+// hijack the desktop's own login (measured 2026-12-31).
 func (s *Service) refreshCredential(ctx context.Context, cred Credential, callbackID string, call func(string, []byte) ([]byte, error), forceKeyExchange bool) (Credential, error) {
 	site, ok := cred.SiteConfig()
 	if !ok {
@@ -154,24 +160,28 @@ func (s *Service) refreshCredential(ctx context.Context, cred Credential, callba
 		return Credential{}, failure("reauth_required", "no refresh_token is stored; capture the local login again", 401)
 	}
 
+	shared := cred.SharesLoginWithDesktop()
+
 	// Phase A — absorb newer external pairs before touching the network.
 	active := cred
-	if cand, ok := s.absorbExternalTokens(cred, site); ok {
-		if cand.accessUsable(timeNow().Add(refreshLead)) {
-			// The absorbed pair is still fresh: adopt it without a network
-			// rotation. Finalize keeps the other holders consistent (the
-			// desktop write-back becomes a no-op for the winning holder).
-			next := cred
-			next.Auth.AccessToken = cand.AccessToken
-			next.Auth.RefreshToken = cand.RefreshToken
-			next.Auth.ExpiresIn = int64(cand.ExpiresAt.Sub(timeNow()).Seconds())
-			next.Auth.ExpiresAt = FormatExpiresAt(cand.ExpiresAt)
-			return s.finalizeRotation(ctx, cred, next, account, key, callbackID, call, site, forceKeyExchange)
+	if shared {
+		if cand, ok := s.absorbExternalTokens(cred, site); ok {
+			if cand.accessUsable(timeNow().Add(refreshLead)) {
+				// The absorbed pair is still fresh: adopt it without a network
+				// rotation. Finalize keeps the other holders consistent (the
+				// desktop write-back becomes a no-op for the winning holder).
+				next := cred
+				next.Auth.AccessToken = cand.AccessToken
+				next.Auth.RefreshToken = cand.RefreshToken
+				next.Auth.ExpiresIn = int64(cand.ExpiresAt.Sub(timeNow()).Seconds())
+				next.Auth.ExpiresAt = FormatExpiresAt(cand.ExpiresAt)
+				return s.finalizeRotation(ctx, cred, next, account, key, callbackID, call, site, forceKeyExchange)
+			}
+			// The external holder rotated more recently than we did; the stored
+			// refresh token was almost certainly invalidated in that rotation.
+			// Prefer the holder's token for the network refresh.
+			active.Auth.RefreshToken = cand.RefreshToken
 		}
-		// The external holder rotated more recently than we did; the stored
-		// refresh token was almost certainly invalidated in that rotation.
-		// Prefer the holder's token for the network refresh.
-		active.Auth.RefreshToken = cand.RefreshToken
 	}
 
 	resp, err := s.postTokenRefresh(ctx, site, active, callbackID, call)
@@ -181,13 +191,15 @@ func (s *Service) refreshCredential(ctx context.Context, cred Credential, callba
 		// refresh token while a newer one sits in the external holder. Re-read
 		// the sources once and retry with a genuinely different token instead
 		// of declaring the login dead.
-		var detail *Error
-		if errors.As(err, &detail) && detail.HTTPStatus == 401 {
-			if cand, ok := s.absorbExternalTokens(cred, site); ok && cand.RefreshToken != active.Auth.RefreshToken {
-				retried := active
-				retried.Auth.RefreshToken = cand.RefreshToken
-				if resp2, err2 := s.postTokenRefresh(ctx, site, retried, callbackID, call); err2 == nil {
-					resp, err, active = resp2, nil, retried
+		if shared {
+			var detail *Error
+			if errors.As(err, &detail) && detail.HTTPStatus == 401 {
+				if cand, ok := s.absorbExternalTokens(cred, site); ok && cand.RefreshToken != active.Auth.RefreshToken {
+					retried := active
+					retried.Auth.RefreshToken = cand.RefreshToken
+					if resp2, err2 := s.postTokenRefresh(ctx, site, retried, callbackID, call); err2 == nil {
+						resp, err, active = resp2, nil, retried
+					}
 				}
 			}
 		}
@@ -235,8 +247,11 @@ func (s *Service) finalizeRotation(ctx context.Context, source Credential, next 
 	// The provider invalidates the old refresh_token once it is exchanged, so
 	// the local desktop client (which shares this login) must receive the new
 	// pair; otherwise it is silently logged out the next time it refreshes.
-	// This is best-effort and never fails the rotation.
-	s.syncDesktopTokens(next, site)
+	// Panel-login sessions are the plugin's own grant — the desktop holds a
+	// different session and must not be overwritten. Best-effort either way.
+	if source.SharesLoginWithDesktop() {
+		s.syncDesktopTokens(next, site)
+	}
 
 	next.SyncMeta()
 	s.storeRotation(account, key, source.Auth.AccessToken, next)

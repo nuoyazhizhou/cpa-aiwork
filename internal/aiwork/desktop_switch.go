@@ -1121,6 +1121,16 @@ func (s *Service) handleDesktopSwitch(ctx context.Context, callbackID string, ca
 	if err != nil {
 		return ManagementResult{}, err
 	}
+	// A successful switch writes this credential's pair onto the desktop, so
+	// from now on the desktop holds (and rotates) the SAME session: flip the
+	// provenance to shared so refreshes absorb + write back. Best-effort; a
+	// failed save only loses the optimization, not the switch itself.
+	if resp.Switched && !resp.DryRun && !cred.SharesLoginWithDesktop() {
+		cred.DesktopShared = boolPtr(true)
+		if saveErr := saveCredentialToHost(call, cred, cred); saveErr != nil {
+			resp.Warnings = append(resp.Warnings, "cannot mark the credential as desktop-shared: "+saveErr.Error())
+		}
+	}
 	return jsonManagementResult(http.StatusOK, resp)
 }
 

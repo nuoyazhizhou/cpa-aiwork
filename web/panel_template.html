@@ -1513,6 +1513,11 @@
       border: 1px solid color-mix(in srgb, var(--border-color) 85%, transparent);
       color: var(--text-secondary);
     }
+    .badge-session {
+      background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+      border: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent);
+      color: var(--text-secondary);
+    }
 
     /* Open Quota Rows directly inside card (CPAMC QuotaBody style) */
     .quota-body {
@@ -5973,6 +5978,17 @@
       return actions;
     }
 
+    function buildSessionModeBadge(acc) {
+      if (acc.desktop_shared) {
+        const b = makeBadge("共享会话", "badge-session");
+        b.title = "该账号令牌与桌面端同源（桌面端采集或切换桌面端产生）：插件刷新前会吸收桌面端最新令牌，刷新后回写，双向不掉线";
+        return b;
+      }
+      const b = makeBadge("独立会话", "badge-session");
+      b.title = "该账号由面板登录创建，是插件自己的登录会话：插件刷新不影响桌面端登录。切换桌面端到此账号后会转为共享会话";
+      return b;
+    }
+
     function buildAccountStatusBadge(acc) {
       if (acc.disabled) return makeBadge("已禁用", "badge-subtle", true);
       if (acc.error && !acc.quota) {
@@ -6119,6 +6135,7 @@
       headRight.style.gap = "6px";
       headRight.style.flexShrink = "0";
       headRight.appendChild(makeSiteBadge(acc.site));
+      headRight.appendChild(buildSessionModeBadge(acc));
       headRight.appendChild(buildAccountStatusBadge(acc));
       head.append(ident, headRight);
       card.appendChild(head);

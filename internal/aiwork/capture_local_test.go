@@ -120,6 +120,9 @@ func TestCaptureLocalCNResolvesEverything(t *testing.T) {
 	if cred.DesktopBundle == nil || cred.DesktopBundle.IdentityProofSecret != "proof-secret-1" {
 		t.Fatalf("desktop bundle must carry the identity proof secret: %+v", cred.DesktopBundle)
 	}
+	if cred.DesktopShared == nil || !*cred.DesktopShared {
+		t.Fatalf("a desktop capture must store a shared session (desktop_shared=true), got %+v", cred.DesktopShared)
+	}
 	if len(cred.DesktopBundle.AuthJSON) == 0 || !strings.Contains(string(cred.DesktopBundle.AuthJSON), "uid-cn-1") {
 		t.Fatal("desktop bundle must carry auth.json")
 	}

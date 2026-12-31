@@ -201,6 +201,7 @@ type accountView struct {
 	HasRouterKey     bool               `json:"has_router_api_key"`
 	RouterKeyMask    string             `json:"router_api_key"`
 	HasDesktopData   bool               `json:"has_desktop_bundle"`
+	DesktopShared    bool               `json:"desktop_shared"`
 	Note             string             `json:"note"`
 	Priority         int                `json:"priority"`
 	FileName         string             `json:"file_name"`
@@ -317,6 +318,7 @@ func (s *Service) accountViewFor(la loadedAccount, st *schedulerState, day strin
 		HasRouterKey:     strings.TrimSpace(cred.Auth.RouterAPIKey) != "",
 		RouterKeyMask:    MaskSecret(cred.Auth.RouterAPIKey),
 		HasDesktopData:   bundleHasContent(cred.DesktopBundle),
+		DesktopShared:    cred.SharesLoginWithDesktop(),
 		Note:             cred.Note,
 		Priority:         cred.Priority,
 		FileName:         fileName,

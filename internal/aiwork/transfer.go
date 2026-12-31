@@ -134,6 +134,13 @@ func mergeImportedCredential(base, incoming Credential) Credential {
 		copied := *incoming.DesktopBundle
 		out.DesktopBundle = &copied
 	}
+	// Provenance follows the incoming PAIR when stated: a panel login replaces
+	// the stored pair with the plugin's own session, a capture/import declares
+	// a desktop-shared pair. An absent flag keeps the base value (legacy
+	// credentials default to shared).
+	if incoming.DesktopShared != nil {
+		out.DesktopShared = incoming.DesktopShared
+	}
 	if len(incoming.ModelSnapshot) > 0 {
 		out.ModelSnapshot = append([]string(nil), incoming.ModelSnapshot...)
 	}

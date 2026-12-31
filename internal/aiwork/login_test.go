@@ -145,6 +145,9 @@ func TestLoginStartAndPollCompletes(t *testing.T) {
 	if cred.DesktopBundle != nil {
 		t.Fatalf("a browser login must not invent a desktop bundle: %+v", cred.DesktopBundle)
 	}
+	if cred.DesktopShared == nil || *cred.DesktopShared {
+		t.Fatalf("a panel login must store a plugin-owned session (desktop_shared=false), got %+v", cred.DesktopShared)
+	}
 	if len(cred.ModelSnapshot) != 2 || cred.ModelSnapshot[0] != "glm-5.3" || cred.ModelSnapshot[1] != "kimi-k3" {
 		t.Fatalf("router key verification must persist the model snapshot: %v", cred.ModelSnapshot)
 	}

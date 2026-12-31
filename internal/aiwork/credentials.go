@@ -69,6 +69,18 @@ type Credential struct {
 	RouterBaseURL string         `json:"router_base_url"`
 	ExchangeURL   string         `json:"exchange_url,omitempty"`
 	Auth          CredentialAuth `json:"auth"`
+	// DesktopShared tracks login provenance: whether the local desktop client
+	// is expected to hold the SAME OAuth pair this credential stores. Measured
+	// 2026-12-31: AiWork allows multiple concurrent sessions per account (a
+	// fresh device-code login does NOT revoke earlier sessions' refresh
+	// tokens), so a pair captured from, or written to, the desktop is shared
+	// and needs absorption/write-back convergence, while a pair created by a
+	// panel login is the plugin's own session and must NOT be pushed onto the
+	// desktop (that would hijack the desktop's own live session).
+	// nil means a legacy credential from before provenance tracking; all of
+	// those were captured from or synced with the desktop, so sharing is
+	// assumed for backward compatibility.
+	DesktopShared *bool          `json:"desktop_shared,omitempty"`
 	DesktopBundle *DesktopBundle `json:"desktop_bundle,omitempty"`
 	ModelSnapshot []string       `json:"model_snapshot,omitempty"`
 	Meta          CredentialMeta `json:"meta"`
@@ -118,6 +130,16 @@ func (c Credential) SiteConfig() (Site, bool) {
 func (c Credential) ExpiresAt() time.Time {
 	return parseExpiresAt(c.Auth.ExpiresAt)
 }
+
+// SharesLoginWithDesktop reports whether the desktop client is expected to
+// hold the same OAuth pair this credential stores. Legacy credentials (field
+// absent) always count as shared: they were captured from or written to the
+// desktop before provenance existed.
+func (c Credential) SharesLoginWithDesktop() bool {
+	return c.DesktopShared == nil || *c.DesktopShared
+}
+
+func boolPtr(v bool) *bool { return &v }
 
 // credentialExpired reports whether the credential's access token has a known
 // expiry in the past. A zero expiry means "unknown" and never counts as

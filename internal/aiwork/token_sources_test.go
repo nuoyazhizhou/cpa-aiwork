@@ -239,3 +239,71 @@ func TestRefreshDoesNotAbsorbForeignAccountPair(t *testing.T) {
 		t.Fatalf("another account's pair must never be absorbed, sent %q", got)
 	}
 }
+
+// Provenance semantics: nil (legacy) counts as shared; only an explicit false
+// marks a panel-login session.
+func TestSharesLoginWithDesktopDefaults(t *testing.T) {
+	var legacy Credential
+	if !legacy.SharesLoginWithDesktop() {
+		t.Fatal("a legacy credential without the provenance field must default to shared")
+	}
+	shared := Credential{DesktopShared: boolPtr(true)}
+	if !shared.SharesLoginWithDesktop() {
+		t.Fatal("an explicit desktop-shared credential must report shared")
+	}
+	panel := Credential{DesktopShared: boolPtr(false)}
+	if panel.SharesLoginWithDesktop() {
+		t.Fatal("a panel-login credential must not report shared")
+	}
+}
+
+// A panel-login session is the plugin's OWN grant: AiWork keeps other sessions
+// alive (measured 2026-12-31), so the refresh ignores the desktop entirely —
+// no absorption even when the desktop holds a newer pair, and no write-back
+// that would hijack the desktop's own live login.
+func TestRefreshPanelSessionSkipsDesktopConvergence(t *testing.T) {
+	now := time.Date(2026, 12, 30, 4, 0, 0, 0, time.UTC)
+	defer fixedNow(now)()
+	site, _ := SelectSite(SiteCN)
+	acct := dsAcctA()
+	home := t.TempDir()
+	dsWriteState(t, home, site, acct)
+	envPath := filepath.Join(home, site.StateDirName, ".env")
+	// The desktop holds a strictly newer pair that must NOT be absorbed.
+	tsSetDesktopTokens(t, home, site, "at-desk", "rt-desk", now.Add(2*time.Hour))
+	cred := dsSyncCred(t, site, acct, "at-cpa", "rt-cpa", now.Add(-30*time.Minute))
+	cred.DesktopShared = boolPtr(false)
+	// Baseline AFTER the setup helpers ran: only refreshCredential may change
+	// the file from here on.
+	envBefore := string(dsRead(t, envPath))
+
+	var gotBody string
+	host := newFakeHost()
+	host.http = func(req hostRequest) httpResponse {
+		if strings.HasSuffix(req.URL, "/api/v1/token/refresh") {
+			gotBody = string(req.Body)
+			return httpResponse{StatusCode: 200, Body: []byte(`{"success":true,"data":{"accessToken":"at-new","refreshToken":"rt-new","expiresIn":7200}}`)}
+		}
+		return httpResponse{StatusCode: 404}
+	}
+	svc := newRefreshService(t)
+	svc.desktopHomeOverride = home
+	defer svc.Close()
+
+	next, err := svc.refreshCredential(context.Background(), cred, "", host.call, false)
+	if err != nil {
+		t.Fatalf("refresh failed: %v", err)
+	}
+	if got := tsRefreshBodyToken(t, []byte(gotBody)); got != "rt-cpa" {
+		t.Fatalf("a panel session must rotate its own refresh token, sent %q", got)
+	}
+	if next.Auth.RefreshToken != "rt-new" {
+		t.Fatalf("unexpected rotated tokens: %+v", next.Auth)
+	}
+	if next.DesktopShared == nil || *next.DesktopShared {
+		t.Fatalf("panel-session provenance must survive a refresh: %+v", next.DesktopShared)
+	}
+	if after := string(dsRead(t, envPath)); after != envBefore {
+		t.Fatalf("a panel session must never write the desktop .env")
+	}
+}

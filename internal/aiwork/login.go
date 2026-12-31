@@ -601,6 +601,11 @@ func (s *Service) storeLoginCredential(ctx context.Context, flow *loginFlow, cal
 			ExpiresIn:    expiresIn,
 			ExpiresAt:    FormatExpiresAt(expiresAt),
 		},
+		// A panel login creates the plugin's OWN session at the provider.
+		// Measured 2026-12-31: AiWork keeps earlier sessions alive, so the
+		// desktop client is unaffected and the pair must never be pushed onto
+		// it (that would hijack the desktop's own session).
+		DesktopShared: boolPtr(false),
 	}
 
 	// Router key exchange is required for forwarding; a failure is reported as

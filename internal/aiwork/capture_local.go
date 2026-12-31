@@ -203,6 +203,9 @@ func CaptureLocal(siteID string, opts CaptureOptions) (CapturedAccount, error) {
 			ExpiresAt:    FormatExpiresAt(expiresAt),
 			RouterAPIKey: routerAPIKey,
 		},
+		// The pair was read out of the desktop's live login: the desktop keeps
+		// holding and rotating it, so convergence (absorb + write-back) applies.
+		DesktopShared: boolPtr(true),
 		DesktopBundle: bundle,
 		ModelSnapshot: stringSlice(routerUsage["models"]),
 	}

@@ -1142,6 +1142,7 @@ func TestSwitchDesktopSynthesizesBundleForDeviceCodeLogin(t *testing.T) {
 	cred.Auth.RefreshToken = "rt-synthetic"
 	cred.Auth.RouterAPIKey = "rk-synthetic"
 	cred.Auth.ExpiresAt = FormatExpiresAt(time.Unix(1798614489, 0))
+	cred.DesktopShared = boolPtr(false) // panel login: the plugin owned the session
 
 	host := newFakeHost()
 	host.addAuth("idx-b", "b.json", cred)
@@ -1161,6 +1162,22 @@ func TestSwitchDesktopSynthesizesBundleForDeviceCodeLogin(t *testing.T) {
 	decodeManagementJSON(t, res, &resp)
 	if !resp.Switched || resp.DryRun || resp.BundleSource != "synthetic" {
 		t.Fatalf("unexpected response: %+v", resp)
+	}
+	// Switching writes the plugin's pair onto the desktop: the provenance must
+	// flip to shared and be persisted so later refreshes converge both sides.
+	if len(host.saved) != 1 {
+		t.Fatalf("a panel-session switch must persist the shared provenance, saves: %v", host.saved)
+	}
+	savedRec, okSaved := host.auths["saved:"+host.saved[0]]
+	if !okSaved {
+		t.Fatalf("saved credential not found: %v", host.saved)
+	}
+	savedCred, handledSaved, errSaved := credentialFromJSON(savedRec.JSON)
+	if errSaved != nil || !handledSaved {
+		t.Fatalf("saved credential is invalid: %v", errSaved)
+	}
+	if savedCred.DesktopShared == nil || !*savedCred.DesktopShared {
+		t.Fatalf("the switched credential must be desktop-shared afterwards: %+v", savedCred.DesktopShared)
 	}
 	if stops, starts := ops.counts(); stops != 1 || starts != 1 {
 		t.Fatalf("expected one stop and one start, got stop=%d start=%d", stops, starts)
