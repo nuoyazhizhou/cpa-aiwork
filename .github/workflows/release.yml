@@ -1,7 +1,7 @@
 # Release pipeline for the cpa-aiwork CLIProxyAPI plugin.
 #
 # Triggered by pushing a tag like v0.3.4. Builds the c-shared plugin for
-# five targets, packages each into the plugin-store layout
+# six targets, packages each into the plugin-store layout
 #   cpa-aiwork_<version>_<goos>_<goarch>.zip   (library at zip root)
 # plus a sha256 checksums.txt, and publishes a GitHub release. The plugin
 # store (GET /plugin-store) installs from the latest release assets.
@@ -30,6 +30,13 @@ jobs:
             ext: dll
             cc: gcc
             zip: system-tar
+          - runner: ubuntu-latest
+            goos: windows
+            goarch: arm64
+            ext: dll
+            cc: "zig cc -target aarch64-windows-gnu"
+            zig: true
+            zip: zip
           - runner: ubuntu-latest
             goos: linux
             goarch: amd64
@@ -61,6 +68,13 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+
+      - name: Setup Zig for Windows ARM64 cross-compilation
+        if: matrix.zig
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.14.1
+          use-cache: false
 
       - name: Install cross toolchain (linux/arm64)
         if: matrix.apt != ''
