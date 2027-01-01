@@ -88,6 +88,11 @@ type Credential struct {
 	Priority      int            `json:"priority,omitempty"`
 	Disabled      bool           `json:"disabled,omitempty"`
 	ProxyURL      string         `json:"proxy_url,omitempty"`
+	// ExcludedModels mirrors the CPA management UI's per-credential model
+	// exclusion rules. The host stores this field inside the credential JSON
+	// itself, so the plugin must round-trip it on every save/refresh or the
+	// GUI-saved rules would be silently dropped.
+	ExcludedModels []string `json:"excluded_models,omitempty"`
 }
 
 // AuthData is the CPA auth.parse / auth.refresh result. Field names stay
