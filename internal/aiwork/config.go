@@ -202,6 +202,7 @@ func loadConfigFromFile(path string) (PluginConfig, bool, error) {
 		return PluginConfig{}, false, failure("config_read_failed", "cannot read cpa-aiwork config file", 500)
 	}
 	var cfg PluginConfig
+	cfg = DefaultPluginConfig()
 	if err := json.Unmarshal(raw, &cfg); err != nil {
 		return PluginConfig{}, false, failure("invalid_config", "cpa-aiwork config file is not valid JSON", 400)
 	}
