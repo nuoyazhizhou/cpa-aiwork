@@ -64,9 +64,9 @@ func tsRefreshBodyToken(t *testing.T, body []byte) string {
 	return got
 }
 
-// Phase A: the desktop rotated more recently and its access token is still
-// fresh 鈥?the plugin adopts the pair without any network call.
-func TestRefreshAbsorbsNewerDesktopPairWithoutNetwork(t *testing.T) {
+// The desktop owns its active login: a newer desktop pair is never absorbed
+// and no network refresh is issued by the plugin.
+func TestRefreshSkipsDesktopActiveAccountWithFreshDesktopPair(t *testing.T) {
 	now := time.Date(2026, 12, 30, 4, 0, 0, 0, time.UTC)
 	defer fixedNow(now)()
 	site, _ := SelectSite(SiteCN)
@@ -81,7 +81,8 @@ func TestRefreshAbsorbsNewerDesktopPairWithoutNetwork(t *testing.T) {
 	var calls atomic.Int32
 	host.http = func(req hostRequest) httpResponse {
 		calls.Add(1)
-		return httpResponse{StatusCode: 500, Body: []byte(`{"success":false}`)}
+		t.Fatal("desktop-active account must not trigger an upstream refresh")
+		return httpResponse{StatusCode: 404}
 	}
 	svc := newRefreshService(t)
 	svc.desktopHomeOverride = home
@@ -89,29 +90,19 @@ func TestRefreshAbsorbsNewerDesktopPairWithoutNetwork(t *testing.T) {
 
 	next, err := svc.refreshCredential(context.Background(), cred, "", host.call, false)
 	if err != nil {
-		t.Fatalf("absorb refresh failed: %v", err)
+		t.Fatalf("skipped refresh failed: %v", err)
 	}
 	if got := calls.Load(); got != 0 {
-		t.Fatalf("a fresh external pair must be adopted without network calls, got %d", got)
+		t.Fatalf("desktop-active account made %d upstream calls", got)
 	}
-	if next.Auth.AccessToken != "at-desk" || next.Auth.RefreshToken != "rt-desk" {
-		t.Fatalf("absorbed pair not adopted: %+v", next.Auth)
-	}
-	if next.Auth.ExpiresAt != FormatExpiresAt(deskExp) {
-		t.Fatalf("absorbed expiry not adopted: %s", next.Auth.ExpiresAt)
-	}
-	if next.Auth.ExpiresIn != int64((2*time.Hour)/time.Second) {
-		t.Fatalf("absorbed expires_in not derived from the desktop expiry: %+v", next.Auth)
-	}
-	if next.DesktopBundle == nil {
-		t.Fatal("the desktop bundle must be preserved across absorption")
+	if next.Auth.AccessToken != "at-cpa" || next.Auth.RefreshToken != "rt-cpa" {
+		t.Fatalf("desktop-active credential was modified: %+v", next.Auth)
 	}
 }
 
-// Phase A fallback: the desktop pair is newer but its access token already
-// expired 鈥?the plugin refreshes over the network using the desktop's
-// refresh token, because its own stored one was invalidated by that rotation.
-func TestRefreshUsesNewerDesktopRefreshTokenWhenAbsorbedPairExpired(t *testing.T) {
+// Even an expired desktop token pair must not be refreshed by the plugin
+// while the desktop holds that active login.
+func TestRefreshSkipsDesktopActiveAccountWithExpiredDesktopPair(t *testing.T) {
 	now := time.Date(2026, 12, 30, 4, 0, 0, 0, time.UTC)
 	defer fixedNow(now)()
 	site, _ := SelectSite(SiteCN)
@@ -121,12 +112,10 @@ func TestRefreshUsesNewerDesktopRefreshTokenWhenAbsorbedPairExpired(t *testing.T
 	tsSetDesktopTokens(t, home, site, "at-desk-expired", "rt-desk", now.Add(-10*time.Minute))
 	cred := dsSyncCred(t, site, acct, "at-cpa", "rt-cpa", now.Add(-2*time.Hour))
 
-	var gotBody string
 	host := newFakeHost()
 	host.http = func(req hostRequest) httpResponse {
 		if strings.HasSuffix(req.URL, "/api/v1/token/refresh") {
-			gotBody = string(req.Body)
-			return httpResponse{StatusCode: 200, Body: []byte(`{"success":true,"data":{"accessToken":"at-new","refreshToken":"rt-new","expiresIn":7200}}`)}
+			t.Fatal("desktop-active account must not trigger an upstream refresh")
 		}
 		return httpResponse{StatusCode: 404}
 	}
@@ -136,19 +125,15 @@ func TestRefreshUsesNewerDesktopRefreshTokenWhenAbsorbedPairExpired(t *testing.T
 
 	next, err := svc.refreshCredential(context.Background(), cred, "", host.call, false)
 	if err != nil {
-		t.Fatalf("refresh failed: %v", err)
+		t.Fatalf("skipped refresh failed: %v", err)
 	}
-	if got := tsRefreshBodyToken(t, []byte(gotBody)); got != "rt-desk" {
-		t.Fatalf("expired absorbed pair must fall back to the newer desktop refresh token, sent %q", got)
-	}
-	if next.Auth.AccessToken != "at-new" || next.Auth.RefreshToken != "rt-new" {
-		t.Fatalf("unexpected rotated tokens: %+v", next.Auth)
+	if next.Auth.AccessToken != "at-cpa" || next.Auth.RefreshToken != "rt-cpa" {
+		t.Fatalf("desktop-active credential was modified: %+v", next.Auth)
 	}
 }
 
-// Safety guard: a source holding an OLDER pair means our side rotated last and
-// its write-back failed 鈥?the stale pair must never be adopted.
-func TestRefreshDoesNotAbsorbStaleDesktopPair(t *testing.T) {
+// Stale desktop pairs are likewise never absorbed or refreshed by the plugin.
+func TestRefreshSkipsDesktopActiveAccountWithStaleDesktopPair(t *testing.T) {
 	now := time.Date(2026, 12, 30, 4, 0, 0, 0, time.UTC)
 	defer fixedNow(now)()
 	site, _ := SelectSite(SiteCN)
@@ -158,12 +143,10 @@ func TestRefreshDoesNotAbsorbStaleDesktopPair(t *testing.T) {
 	tsSetDesktopTokens(t, home, site, "at-stale", "rt-stale", now.Add(-90*time.Minute))
 	cred := dsSyncCred(t, site, acct, "at-cpa", "rt-cpa", now.Add(-30*time.Minute))
 
-	var gotBody string
 	host := newFakeHost()
 	host.http = func(req hostRequest) httpResponse {
 		if strings.HasSuffix(req.URL, "/api/v1/token/refresh") {
-			gotBody = string(req.Body)
-			return httpResponse{StatusCode: 200, Body: []byte(`{"success":true,"data":{"accessToken":"at-new","refreshToken":"rt-new","expiresIn":7200}}`)}
+			t.Fatal("desktop-active account must not trigger an upstream refresh")
 		}
 		return httpResponse{StatusCode: 404}
 	}
@@ -173,44 +156,31 @@ func TestRefreshDoesNotAbsorbStaleDesktopPair(t *testing.T) {
 
 	next, err := svc.refreshCredential(context.Background(), cred, "", host.call, false)
 	if err != nil {
-		t.Fatalf("refresh failed: %v", err)
+		t.Fatalf("skipped refresh failed: %v", err)
 	}
-	if got := tsRefreshBodyToken(t, []byte(gotBody)); got != "rt-cpa" {
-		t.Fatalf("a stale desktop pair must not be adopted, sent %q", got)
-	}
-	if next.Auth.RefreshToken != "rt-new" {
-		t.Fatalf("unexpected rotated tokens: %+v", next.Auth)
+	if next.Auth.AccessToken != "at-cpa" || next.Auth.RefreshToken != "rt-cpa" {
+		t.Fatalf("desktop-active credential was modified: %+v", next.Auth)
 	}
 }
 
-// Phase B: the desktop rotates between our capture and the network call 鈥?the
-// server rejects our refresh token, the sources are re-read once and the
-// newer token wins instead of declaring the login dead.
-func TestRefreshRecoversFromRotationRaceViaDesktopEnv(t *testing.T) {
+// Rotation races with the desktop are avoided by never refreshing the
+// desktop-active account at all.
+func TestRefreshSkipsDesktopActiveAccountDuringRotationRace(t *testing.T) {
 	now := time.Date(2026, 12, 30, 4, 0, 0, 0, time.UTC)
 	defer fixedNow(now)()
 	site, _ := SelectSite(SiteCN)
 	acct := dsAcctA()
 	home := t.TempDir()
 	dsWriteState(t, home, site, acct)
-	// Desktop still holds the SAME (old) refresh token when phase A runs.
 	tsSetDesktopTokens(t, home, site, "at-a-old", "rt-cpa", now.Add(-90*time.Minute))
 	cred := dsSyncCred(t, site, acct, "at-cpa", "rt-cpa", now.Add(-30*time.Minute))
 
-	var bodies []string
-	var once atomic.Bool
 	host := newFakeHost()
 	host.http = func(req hostRequest) httpResponse {
-		if !strings.HasSuffix(req.URL, "/api/v1/token/refresh") {
-			return httpResponse{StatusCode: 404}
+		if strings.HasSuffix(req.URL, "/api/v1/token/refresh") {
+			t.Fatal("desktop-active account must not trigger an upstream refresh")
 		}
-		bodies = append(bodies, string(req.Body))
-		if tsRefreshBodyToken(t, []byte(req.Body)) == "rt-cpa" && once.CompareAndSwap(false, true) {
-			// The desktop wins the race while our rejected request is in flight.
-			tsSetDesktopTokens(t, home, site, "at-desk", "rt-desk", now.Add(2*time.Hour))
-			return httpResponse{StatusCode: 401, Body: []byte(`{"success":false,"data":null,"code":401,"errorCode":"REFRESH_TOKEN_INVALID","errorMessage":"Invalid refresh token"}`)}
-		}
-		return httpResponse{StatusCode: 200, Body: []byte(`{"success":true,"data":{"accessToken":"at-new","refreshToken":"rt-new","expiresIn":7200}}`)}
+		return httpResponse{StatusCode: 404}
 	}
 	svc := newRefreshService(t)
 	svc.desktopHomeOverride = home
@@ -218,16 +188,10 @@ func TestRefreshRecoversFromRotationRaceViaDesktopEnv(t *testing.T) {
 
 	next, err := svc.refreshCredential(context.Background(), cred, "", host.call, false)
 	if err != nil {
-		t.Fatalf("race recovery failed: %v", err)
+		t.Fatalf("skipped refresh failed: %v", err)
 	}
-	if len(bodies) != 2 {
-		t.Fatalf("expected one rejected attempt plus one retry, got %d: %v", len(bodies), bodies)
-	}
-	if got := tsRefreshBodyToken(t, []byte(bodies[1])); got != "rt-desk" {
-		t.Fatalf("retry must use the newer desktop refresh token, sent %q", got)
-	}
-	if next.Auth.AccessToken != "at-new" || next.Auth.RefreshToken != "rt-new" {
-		t.Fatalf("unexpected rotated tokens: %+v", next.Auth)
+	if next.Auth.AccessToken != "at-cpa" || next.Auth.RefreshToken != "rt-cpa" {
+		t.Fatalf("desktop-active credential was modified: %+v", next.Auth)
 	}
 }
 

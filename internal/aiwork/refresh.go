@@ -98,6 +98,15 @@ func (s *Service) authRefresh(ctx context.Context, raw []byte, call func(string,
 	if err := cred.Validate(); err != nil {
 		return nil, err
 	}
+	if site, ok := cred.SiteConfig(); ok && s.desktopOwnsCredential(cred, site) {
+		// The desktop owns this login's refresh rotation. Return the credential
+		// unchanged and postpone the host's next refresh attempt.
+		auth, err := authFromCredential(cred, "", "")
+		if err != nil {
+			return nil, err
+		}
+		return RefreshResponse{Auth: auth, NextRefreshAfter: timeNow().Add(24 * time.Hour)}, nil
+	}
 	if req.AuthID != "" && req.AuthID != cred.ID() {
 		return nil, failure("identity_mismatch", "credential scope does not match the selected account", 400)
 	}
@@ -143,6 +152,9 @@ func (s *Service) refreshCredential(ctx context.Context, cred Credential, callba
 	site, ok := cred.SiteConfig()
 	if !ok {
 		return Credential{}, failure("invalid_credentials", "unknown AiWork site", 400)
+	}
+	if s.desktopOwnsCredential(cred, site) {
+		return cred, nil
 	}
 	account := s.refreshAccountFor(cred.ID())
 	release, err := s.acquireGate(ctx, account.gate)

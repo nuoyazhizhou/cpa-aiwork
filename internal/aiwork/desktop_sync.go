@@ -81,6 +81,18 @@ func (s *Service) desktopSyncWriter() func(path string, data []byte, perm os.Fil
 	return atomicWriteFile
 }
 
+// desktopOwnsCredential reports whether the local desktop client is currently
+// logged in as this credential's account on the same site. The desktop owns
+// the OAuth rotation for that active login, so the plugin must not rotate or
+// check in the same account while the desktop holds it.
+func (s *Service) desktopOwnsCredential(cred Credential, site Site) bool {
+	if !cred.SharesLoginWithDesktop() {
+		return false
+	}
+	_, reason, _ := s.readDesktopAuthSnapshot(cred, site)
+	return reason == ""
+}
+
 // syncDesktopTokens writes a freshly rotated token pair back into the local
 // AiWork desktop state directory that currently holds the SAME account.
 //
