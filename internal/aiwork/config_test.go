@@ -21,8 +21,11 @@ func TestDefaultConfigValues(t *testing.T) {
 	if cfg.QuotaGuardTTLSeconds != DefaultQuotaGuardTTLSeconds || cfg.MaxConcurrency != 3 {
 		t.Fatalf("unexpected ttl/concurrency defaults: %+v", cfg)
 	}
-	if len(ConfigFields()) != 9 {
-		t.Fatalf("expected 9 advertised config fields, got %d", len(ConfigFields()))
+	if cfg.ExcludeModels != "" {
+		t.Fatalf("unexpected exclude_models default: %q", cfg.ExcludeModels)
+	}
+	if len(ConfigFields()) != 10 {
+		t.Fatalf("expected 10 advertised config fields, got %d", len(ConfigFields()))
 	}
 }
 

@@ -37,6 +37,7 @@ type PluginConfig struct {
 	CNModelPrefix        bool    `json:"cn_model_prefix" yaml:"cn_model_prefix"`
 	IntlModelPrefix      bool    `json:"intl_model_prefix" yaml:"intl_model_prefix"`
 	ExcludeAutoModels    bool    `json:"exclude_auto_models" yaml:"exclude_auto_models"`
+	ExcludeModels        string  `json:"exclude_models" yaml:"exclude_models"`
 	AutoCheckinEnabled   bool    `json:"auto_checkin_enabled" yaml:"auto_checkin_enabled"`
 	AutoCheckinTime      string  `json:"auto_checkin_time" yaml:"auto_checkin_time"`
 	CheckinTransport     string  `json:"checkin_transport" yaml:"checkin_transport"`
@@ -75,6 +76,7 @@ func ConfigFields() []ConfigField {
 		{Name: "cn_model_prefix", Type: "boolean", Default: true, Description: "Prefix domestic AiWork (CN) model IDs with aw-cn/"},
 		{Name: "intl_model_prefix", Type: "boolean", Default: true, Description: "Prefix overseas AiWork model IDs with aw-ai/"},
 		{Name: "exclude_auto_models", Type: "boolean", Default: false, Description: "Hide automodel and auto-high from discovered models"},
+		{Name: "exclude_models", Type: "string", Default: "", Description: "Comma-separated model IDs or * wildcard patterns (e.g. glm-5.3,*-paid) to exclude from the supplied model list"},
 		{Name: "auto_checkin_enabled", Type: "boolean", Default: true, Description: "Enable the daily scheduled check-in"},
 		{Name: "auto_checkin_time", Type: "string", Default: DefaultAutoCheckinTime, Description: "Daily anchor HH:MM in Asia/Shanghai (UTC+8); accounts run at staggered random times within +-3h"},
 		{Name: "checkin_transport", Type: "string", Default: TransportHTTP, EnumValues: []string{TransportHTTP, TransportACP}, Description: "Check-in transport: http (headless public API, verified) or acp (local AiWork CLI bridge, not yet verified)"},

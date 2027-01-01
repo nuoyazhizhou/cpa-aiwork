@@ -96,7 +96,7 @@ func TestManagementSettingsReadWrite(t *testing.T) {
 		Fields []ConfigField `json:"fields"`
 	}
 	decodeManagementJSON(t, res2, &got)
-	if len(got.Fields) != 9 || got.Config.MaxConcurrency != 5 {
+	if len(got.Fields) != 10 || got.Config.MaxConcurrency != 5 {
 		t.Fatalf("unexpected settings payload: %+v", got)
 	}
 
@@ -433,7 +433,7 @@ func TestManagementDashboardRefreshIncludesQuotaDailyAndScheduler(t *testing.T) 
 		Accounts []accountView  `json:"accounts"`
 	}
 	decodeManagementJSON(t, res, &body)
-	if body.Count != 1 || len(body.Accounts) != 1 || body.Day != "2026-12-30" || len(body.Fields) != 9 {
+	if body.Count != 1 || len(body.Accounts) != 1 || body.Day != "2026-12-30" || len(body.Fields) != 10 {
 		t.Fatalf("unexpected dashboard envelope: %+v", body)
 	}
 	acc := body.Accounts[0]
@@ -545,7 +545,13 @@ func TestManagementUsageAggregates(t *testing.T) {
 	if got := transport.statusCount(); got != 1 {
 		t.Fatalf("only check-in capable sites are probed, got %d status calls", got)
 	}
-	if body.Models.Unique != 2 || len(body.Models.Accounts) != 2 || body.Models.Accounts[0].Count != 2 {
+	cnModels := -1
+	for _, acc := range body.Models.Accounts {
+		if acc.Site == SiteCN {
+			cnModels = acc.Count
+		}
+	}
+	if body.Models.Unique != 2 || len(body.Models.Accounts) != 2 || cnModels != 2 {
 		t.Fatalf("unexpected models section: %+v", body.Models)
 	}
 	if body.Day != "2026-12-30" {
