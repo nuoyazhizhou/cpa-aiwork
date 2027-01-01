@@ -122,6 +122,13 @@ func (s *Service) desktopHasNewerToken(cred Credential, site Site) bool {
 	return time.Unix(expires, 0).After(ours)
 }
 
+// credentialFresh reports whether the credential's access token is still
+// valid beyond the refresh lead window.
+func credentialFresh(c Credential, now time.Time) bool {
+	exp := c.ExpiresAt()
+	return !exp.IsZero() && now.Add(refreshLead).Before(exp)
+}
+
 // syncDesktopTokens writes a freshly rotated token pair back into the local
 // AiWork desktop state directory that currently holds the SAME account.
 //

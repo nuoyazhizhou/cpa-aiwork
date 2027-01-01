@@ -98,7 +98,7 @@ func (s *Service) authRefresh(ctx context.Context, raw []byte, call func(string,
 	if err := cred.Validate(); err != nil {
 		return nil, err
 	}
-	if site, ok := cred.SiteConfig(); ok && s.desktopOwnsCredential(cred, site) && !s.desktopHasNewerToken(cred, site) {
+	if site, ok := cred.SiteConfig(); ok && s.desktopOwnsCredential(cred, site) && !s.desktopHasNewerToken(cred, site) && credentialFresh(cred, timeNow()) {
 		// The desktop owns this login's refresh rotation. Return the credential
 		// unchanged and postpone the host's next refresh attempt.
 		auth, err := authFromCredential(cred, "", "")
@@ -153,7 +153,7 @@ func (s *Service) refreshCredential(ctx context.Context, cred Credential, callba
 	if !ok {
 		return Credential{}, failure("invalid_credentials", "unknown AiWork site", 400)
 	}
-	if s.desktopOwnsCredential(cred, site) && !s.desktopHasNewerToken(cred, site) {
+	if s.desktopOwnsCredential(cred, site) && !s.desktopHasNewerToken(cred, site) && credentialFresh(cred, timeNow()) {
 		return cred, nil
 	}
 	account := s.refreshAccountFor(cred.ID())

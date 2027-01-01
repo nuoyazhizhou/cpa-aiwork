@@ -75,7 +75,7 @@ func TestRefreshSkipsDesktopActiveAccountWithFreshDesktopPair(t *testing.T) {
 	dsWriteState(t, home, site, acct)
 	deskExp := now.Add(-time.Hour)
 	tsSetDesktopTokens(t, home, site, "at-desk", "rt-desk", deskExp)
-	cred := dsSyncCred(t, site, acct, "at-cpa", "rt-cpa", now.Add(-30*time.Minute))
+	cred := dsSyncCred(t, site, acct, "at-cpa", "rt-cpa", now.Add(30*time.Minute))
 
 	host := newFakeHost()
 	var calls atomic.Int32
@@ -141,7 +141,7 @@ func TestRefreshSkipsDesktopActiveAccountWithStaleDesktopPair(t *testing.T) {
 	home := t.TempDir()
 	dsWriteState(t, home, site, acct)
 	tsSetDesktopTokens(t, home, site, "at-stale", "rt-stale", now.Add(-90*time.Minute))
-	cred := dsSyncCred(t, site, acct, "at-cpa", "rt-cpa", now.Add(-30*time.Minute))
+	cred := dsSyncCred(t, site, acct, "at-cpa", "rt-cpa", now.Add(30*time.Minute))
 
 	host := newFakeHost()
 	host.http = func(req hostRequest) httpResponse {
@@ -173,7 +173,7 @@ func TestRefreshSkipsDesktopActiveAccountDuringRotationRace(t *testing.T) {
 	home := t.TempDir()
 	dsWriteState(t, home, site, acct)
 	tsSetDesktopTokens(t, home, site, "at-a-old", "rt-cpa", now.Add(-90*time.Minute))
-	cred := dsSyncCred(t, site, acct, "at-cpa", "rt-cpa", now.Add(-30*time.Minute))
+	cred := dsSyncCred(t, site, acct, "at-cpa", "rt-cpa", now.Add(30*time.Minute))
 
 	host := newFakeHost()
 	host.http = func(req hostRequest) httpResponse {
