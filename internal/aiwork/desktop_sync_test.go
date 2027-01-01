@@ -398,8 +398,8 @@ func TestRefreshSkipsWriteBackForOtherDesktopAccount(t *testing.T) {
 	if !bytes.Equal(envBefore, dsRead(t, filepath.Join(stateDir, ".env"))) {
 		t.Fatal("desktop logged in as another account must not be modified")
 	}
-	if view := svc.desktopSyncStatusView(); view["reason"] != desktopSyncAccountInactive {
-		t.Fatalf("expected account_not_active in status, got %v", view)
+	if view := svc.desktopSyncStatusView(); view["reason"] != "not_run" {
+		t.Fatalf("expected no write-back attempt, got %v", view)
 	}
 }
 

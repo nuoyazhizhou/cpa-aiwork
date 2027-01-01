@@ -93,6 +93,35 @@ func (s *Service) desktopOwnsCredential(cred Credential, site Site) bool {
 	return reason == ""
 }
 
+// desktopHasNewerToken reports whether the desktop refreshed its access token
+// strictly later than our imported token was issued. AiWork stamps the desktop
+// token expiry as a unix-seconds JSON number in config.json, so a strictly
+// later expiry means a later rotation under the same cadence.
+func (s *Service) desktopHasNewerToken(cred Credential, site Site) bool {
+	if !cred.SharesLoginWithDesktop() {
+		return false
+	}
+	snap, reason, _ := s.readDesktopAuthSnapshot(cred, site)
+	if reason != "" {
+		return false
+	}
+	var expires int64
+	switch value := snap.ext["expires_at"].(type) {
+	case json.Number:
+		expires, _ = value.Int64()
+	case float64:
+		expires = int64(value)
+	}
+	if expires <= 0 {
+		return false
+	}
+	ours := cred.ExpiresAt()
+	if ours.IsZero() {
+		return false
+	}
+	return time.Unix(expires, 0).After(ours)
+}
+
 // syncDesktopTokens writes a freshly rotated token pair back into the local
 // AiWork desktop state directory that currently holds the SAME account.
 //

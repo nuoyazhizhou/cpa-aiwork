@@ -73,7 +73,7 @@ func TestRefreshSkipsDesktopActiveAccountWithFreshDesktopPair(t *testing.T) {
 	acct := dsAcctA()
 	home := t.TempDir()
 	dsWriteState(t, home, site, acct)
-	deskExp := now.Add(2 * time.Hour)
+	deskExp := now.Add(-time.Hour)
 	tsSetDesktopTokens(t, home, site, "at-desk", "rt-desk", deskExp)
 	cred := dsSyncCred(t, site, acct, "at-cpa", "rt-cpa", now.Add(-30*time.Minute))
 
@@ -110,7 +110,7 @@ func TestRefreshSkipsDesktopActiveAccountWithExpiredDesktopPair(t *testing.T) {
 	home := t.TempDir()
 	dsWriteState(t, home, site, acct)
 	tsSetDesktopTokens(t, home, site, "at-desk-expired", "rt-desk", now.Add(-10*time.Minute))
-	cred := dsSyncCred(t, site, acct, "at-cpa", "rt-cpa", now.Add(-2*time.Hour))
+	cred := dsSyncCred(t, site, acct, "at-cpa", "rt-cpa", now.Add(2*time.Hour))
 
 	host := newFakeHost()
 	host.http = func(req hostRequest) httpResponse {

@@ -1,7 +1,10 @@
 package aiwork
 
 import (
+	"bytes"
 	"context"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -46,7 +49,7 @@ func TestAuthRefreshSkipsDesktopActiveAccount(t *testing.T) {
 
 	svc := dsSyncService(t, home)
 	defer svc.Close()
-	cred := dsSyncCred(t, site, acct, "at-cpa", "rt-cpa", time.Date(2026, 12, 29, 1, 0, 0, 0, time.UTC))
+	cred := dsSyncCred(t, site, acct, "at-cpa", "rt-cpa", time.Date(2026, 12, 31, 6, 0, 0, 0, time.UTC))
 	host := newFakeHost()
 	host.http = func(req hostRequest) httpResponse {
 		t.Fatal("auth.refresh must not call upstream for the desktop-active account")
@@ -67,5 +70,44 @@ func TestAuthRefreshSkipsDesktopActiveAccount(t *testing.T) {
 	}
 	if got.NextRefreshAfter.Before(timeNow().Add(23 * time.Hour)) {
 		t.Fatalf("desktop-active refresh was not postponed: %v", got.NextRefreshAfter)
+	}
+}
+
+func TestRefreshConvergesWhenDesktopRefreshedNewer(t *testing.T) {
+	defer fixedNow(time.Date(2026, 12, 30, 4, 0, 0, 0, time.UTC))()
+	site, _ := SelectSite(SiteCN)
+	acct := dsAcctA()
+	home := t.TempDir()
+	dsWriteState(t, home, site, acct)
+	stateDir := dsStateDir(home, site)
+
+	now := time.Date(2026, 12, 30, 4, 0, 0, 0, time.UTC)
+	tsSetDesktopTokens(t, home, site, "at-desk", "rt-desk", now.Add(2*time.Hour))
+	envBefore := dsRead(t, filepath.Join(stateDir, ".env"))
+	cfgBefore := dsRead(t, filepath.Join(stateDir, "config.json"))
+	cred := dsSyncCred(t, site, acct, "at-cpa", "rt-cpa", now.Add(-30*time.Minute))
+
+	host := newFakeHost()
+	host.http = func(req hostRequest) httpResponse {
+		if strings.HasSuffix(req.URL, "/api/v1/token/refresh") {
+			if got := tsRefreshBodyToken(t, req.Body); got != "rt-cpa" {
+				t.Fatalf("convergence must use our own refresh token, sent %q", got)
+			}
+			return httpResponse{StatusCode: 200, Body: []byte(`{"success":true,"data":{"accessToken":"at-converged","refreshToken":"rt-converged","expiresIn":7200}}`)}
+		}
+		return httpResponse{StatusCode: 404}
+	}
+	svc := dsSyncService(t, home)
+	defer svc.Close()
+
+	next, err := svc.refreshCredential(context.Background(), cred, "", host.call, false)
+	if err != nil {
+		t.Fatalf("convergence refresh failed: %v", err)
+	}
+	if next.Auth.AccessToken != "at-converged" || next.Auth.RefreshToken != "rt-converged" {
+		t.Fatalf("unexpected converged tokens: %+v", next.Auth)
+	}
+	if !bytes.Equal(envBefore, dsRead(t, filepath.Join(stateDir, ".env"))) || !bytes.Equal(cfgBefore, dsRead(t, filepath.Join(stateDir, "config.json"))) {
+		t.Fatal("desktop state must never be written by the plugin")
 	}
 }
