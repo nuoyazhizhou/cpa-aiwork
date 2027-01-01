@@ -286,6 +286,9 @@ func (s *Service) runSchedulerTick(ctx context.Context, call func(string, []byte
 		if cred.Disabled || st.handledOn(cred.ID(), day) {
 			continue
 		}
+		if site, ok := cred.SiteConfig(); ok && s.desktopOwnsCredential(cred, site) {
+			continue
+		}
 		// Sites without a check-in feature (Overseas) are never planned.
 		if !CheckinSupported(cred.Site) {
 			continue

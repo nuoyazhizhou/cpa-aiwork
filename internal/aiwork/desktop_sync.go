@@ -81,6 +81,54 @@ func (s *Service) desktopSyncWriter() func(path string, data []byte, perm os.Fil
 	return atomicWriteFile
 }
 
+// desktopOwnsCredential reports whether the local desktop client is currently
+// logged in as this credential's account on the same site. The desktop owns
+// the OAuth rotation for that active login, so the plugin must not rotate or
+// check in the same account while the desktop holds it.
+func (s *Service) desktopOwnsCredential(cred Credential, site Site) bool {
+	if !cred.SharesLoginWithDesktop() {
+		return false
+	}
+	_, reason, _ := s.readDesktopAuthSnapshot(cred, site)
+	return reason == ""
+}
+
+// desktopHasNewerToken reports whether the desktop refreshed its access token
+// strictly later than our imported token was issued. AiWork stamps the desktop
+// token expiry as a unix-seconds JSON number in config.json, so a strictly
+// later expiry means a later rotation under the same cadence.
+func (s *Service) desktopHasNewerToken(cred Credential, site Site) bool {
+	if !cred.SharesLoginWithDesktop() {
+		return false
+	}
+	snap, reason, _ := s.readDesktopAuthSnapshot(cred, site)
+	if reason != "" {
+		return false
+	}
+	var expires int64
+	switch value := snap.ext["expires_at"].(type) {
+	case json.Number:
+		expires, _ = value.Int64()
+	case float64:
+		expires = int64(value)
+	}
+	if expires <= 0 {
+		return false
+	}
+	ours := cred.ExpiresAt()
+	if ours.IsZero() {
+		return false
+	}
+	return time.Unix(expires, 0).After(ours)
+}
+
+// credentialFresh reports whether the credential's access token is still
+// valid beyond the refresh lead window.
+func credentialFresh(c Credential, now time.Time) bool {
+	exp := c.ExpiresAt()
+	return !exp.IsZero() && now.Add(refreshLead).Before(exp)
+}
+
 // syncDesktopTokens writes a freshly rotated token pair back into the local
 // AiWork desktop state directory that currently holds the SAME account.
 //

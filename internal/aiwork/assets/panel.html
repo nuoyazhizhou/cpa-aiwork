@@ -3717,6 +3717,15 @@
                   </label>
                 </div>
               </div>
+              <div class="field-row">
+                <div class="field-copy">
+                  <label class="field-title" for="cfgExcludeModels">排除指定模型（进入供应列表前过滤）</label>
+                  <span class="field-hint">逗号分隔，支持 * 通配符，如 glm-5.3,*-paid,aw-cn/kimi-k3.2-flash；留空表示不额外排除</span>
+                </div>
+                <div class="field-control">
+                  <input type="text" id="cfgExcludeModels" class="cp-input" placeholder="例如 glm-5.3,*-paid" onchange="onConfigFormInput()">
+                </div>
+              </div>
             </div>
 
             <div id="configPrefixWarning" class="inline-banner" hidden>
@@ -5619,6 +5628,7 @@
         cn_model_prefix: el("cfgCnPrefix").checked,
         intl_model_prefix: el("cfgIntlPrefix").checked,
         exclude_auto_models: el("cfgExcludeAutoModels").checked,
+        exclude_models: el("cfgExcludeModels").value.trim(),
         auto_checkin_enabled: el("cfgAutoEnabled").checked,
         auto_checkin_time: el("cfgAnchorTime").value.trim(),
         checkin_transport: el("cfgCheckinTransport").value,
@@ -5747,6 +5757,7 @@
         cn_model_prefix: cfg.cn_model_prefix !== false,
         intl_model_prefix: cfg.intl_model_prefix !== false,
         exclude_auto_models: cfg.exclude_auto_models === true,
+        exclude_models: cfg.exclude_models || "",
         auto_checkin_enabled: cfg.auto_checkin_enabled !== false,
         auto_checkin_time: cfg.auto_checkin_time || "09:00",
         checkin_transport: cfg.checkin_transport === "acp" ? "acp" : "http",
@@ -5754,10 +5765,11 @@
         quota_guard_ttl_seconds: Number.isFinite(Number(cfg.quota_guard_ttl_seconds)) && Number(cfg.quota_guard_ttl_seconds) > 0 ? Number(cfg.quota_guard_ttl_seconds) : 300,
         max_concurrency: Number.isFinite(Number(cfg.max_concurrency)) && Number(cfg.max_concurrency) > 0 ? Number(cfg.max_concurrency) : 3
       };
-      el("cfgCnPrefix").checked = savedConfigSnapshot.cn_model_prefix;
-      el("cfgIntlPrefix").checked = savedConfigSnapshot.intl_model_prefix;
-      el("cfgExcludeAutoModels").checked = savedConfigSnapshot.exclude_auto_models;
-      el("cfgAutoEnabled").checked = savedConfigSnapshot.auto_checkin_enabled;
+        el("cfgCnPrefix").checked = savedConfigSnapshot.cn_model_prefix;
+        el("cfgIntlPrefix").checked = savedConfigSnapshot.intl_model_prefix;
+        el("cfgExcludeAutoModels").checked = savedConfigSnapshot.exclude_auto_models;
+        el("cfgExcludeModels").value = savedConfigSnapshot.exclude_models || "";
+        el("cfgAutoEnabled").checked = savedConfigSnapshot.auto_checkin_enabled;
       el("cfgAnchorTime").value = savedConfigSnapshot.auto_checkin_time;
       el("cfgCheckinTransport").value = savedConfigSnapshot.checkin_transport;
       el("cfgMinCreditThreshold").value = savedConfigSnapshot.min_credit_threshold;
@@ -7250,3 +7262,5 @@
   </script>
 </body>
 </html>
+
+

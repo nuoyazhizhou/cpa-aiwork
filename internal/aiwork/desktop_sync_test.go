@@ -344,18 +344,20 @@ func TestSyncDesktopTokensWriteFailureIsRecorded(t *testing.T) {
 	}
 }
 
-func TestRefreshWritesTokensBackToDesktop(t *testing.T) {
+func TestRefreshSkipsDesktopActiveAccount(t *testing.T) {
 	defer fixedNow(time.Date(2026, 12, 30, 4, 0, 0, 0, time.UTC))()
 	site, _ := SelectSite(SiteCN)
 	acct := dsAcctA()
 	home := t.TempDir()
 	dsWriteState(t, home, site, acct)
 	stateDir := dsStateDir(home, site)
+	envBefore := dsRead(t, filepath.Join(stateDir, ".env"))
+	cfgBefore := dsRead(t, filepath.Join(stateDir, "config.json"))
 
 	host := newFakeHost()
 	host.http = func(req hostRequest) httpResponse {
 		if strings.HasSuffix(req.URL, "/api/v1/token/refresh") {
-			return httpResponse{StatusCode: 200, Body: []byte(`{"success":true,"data":{"accessToken":"at-rotated","refreshToken":"rt-rotated","expiresIn":7200}}`)}
+			t.Fatal("desktop-active account must not trigger an upstream refresh")
 		}
 		return httpResponse{StatusCode: 404}
 	}
@@ -363,38 +365,13 @@ func TestRefreshWritesTokensBackToDesktop(t *testing.T) {
 	cred := testCredential() // same UID as dsAcctA, router key present
 	next, err := svc.refreshCredential(context.Background(), cred, "", host.call, false)
 	if err != nil {
-		t.Fatalf("refresh failed: %v", err)
+		t.Fatalf("skipped refresh failed: %v", err)
 	}
-	if next.Auth.AccessToken != "at-rotated" || next.Auth.RefreshToken != "rt-rotated" {
-		t.Fatalf("unexpected rotated credential: %+v", next.Auth)
+	if next.Auth.AccessToken != cred.Auth.AccessToken || next.Auth.RefreshToken != cred.Auth.RefreshToken {
+		t.Fatalf("desktop-active credential was rotated: %+v", next.Auth)
 	}
-	env := parseDotEnv(dsRead(t, filepath.Join(stateDir, ".env")))
-	wantExpires := strconv.FormatInt(time.Date(2026, 12, 30, 6, 0, 0, 0, time.UTC).Unix(), 10)
-	for _, key := range []string{envAccessToken, envAccessTokenLegacy} {
-		if env[key] != "at-rotated" {
-			t.Fatalf("%s = %q after refresh, want rotated access token", key, env[key])
-		}
-	}
-	for _, key := range []string{envRefreshToken, envRefreshTokenLegacy} {
-		if env[key] != "rt-rotated" {
-			t.Fatalf("%s = %q after refresh, want rotated refresh token", key, env[key])
-		}
-	}
-	// The real desktop stamps the expiry as a JSON number in config.json and
-	// never carries an EXPIRES_AT key in .env.
-	if env[envExpiresAt] != "" || env[envExpiresAtLegacy] != "" {
-		t.Fatalf("write-back must not invent .env EXPIRES_AT keys: %q / %q", env[envExpiresAt], env[envExpiresAtLegacy])
-	}
-	// Desktop files are syntactically intact and unrelated keys survived.
-	cfg := dsReadJSON(t, filepath.Join(stateDir, "config.json"))
-	extCfg := dsSub(t, dsSub(t, cfg, "aiwork"), "external_auth")
-	n, isNum := extCfg["expires_at"].(float64)
-	if !isNum || strconv.FormatInt(int64(n), 10) != wantExpires {
-		t.Fatalf("config.json expires_at = %v after refresh, want %s", extCfg["expires_at"], wantExpires)
-	}
-	mustContain(t, string(dsRead(t, filepath.Join(stateDir, ".env"))), "MCP_SERVER_API_KEY=keep-mcp-token")
-	if view := svc.desktopSyncStatusView(); view["reason"] != desktopSyncSynced || view["synced"] != true {
-		t.Fatalf("status must report the write-back: %v", view)
+	if !bytes.Equal(envBefore, dsRead(t, filepath.Join(stateDir, ".env"))) || !bytes.Equal(cfgBefore, dsRead(t, filepath.Join(stateDir, "config.json"))) {
+		t.Fatal("desktop state must remain untouched for the desktop-active account")
 	}
 }
 
@@ -421,12 +398,12 @@ func TestRefreshSkipsWriteBackForOtherDesktopAccount(t *testing.T) {
 	if !bytes.Equal(envBefore, dsRead(t, filepath.Join(stateDir, ".env"))) {
 		t.Fatal("desktop logged in as another account must not be modified")
 	}
-	if view := svc.desktopSyncStatusView(); view["reason"] != desktopSyncAccountInactive {
-		t.Fatalf("expected account_not_active in status, got %v", view)
+	if view := svc.desktopSyncStatusView(); view["reason"] != "not_run" {
+		t.Fatalf("expected no write-back attempt, got %v", view)
 	}
 }
 
-func TestRefreshSyncFailureDoesNotFailRotation(t *testing.T) {
+func TestRefreshSkipsDesktopActiveAccountWithoutWriteBack(t *testing.T) {
 	defer fixedNow(time.Date(2026, 12, 30, 4, 0, 0, 0, time.UTC))()
 	site, _ := SelectSite(SiteCN)
 	home := t.TempDir()
@@ -434,23 +411,21 @@ func TestRefreshSyncFailureDoesNotFailRotation(t *testing.T) {
 	host := newFakeHost()
 	host.http = func(req hostRequest) httpResponse {
 		if strings.HasSuffix(req.URL, "/api/v1/token/refresh") {
-			return httpResponse{StatusCode: 200, Body: []byte(`{"success":true,"data":{"accessToken":"at-rotated","refreshToken":"rt-rotated","expiresIn":7200}}`)}
+			t.Fatal("desktop-active account must not trigger an upstream refresh")
 		}
 		return httpResponse{StatusCode: 404}
 	}
 	svc := dsSyncService(t, home)
 	svc.desktopSyncWrite = func(path string, data []byte, perm os.FileMode) error {
-		return errors.New("read-only filesystem")
+		t.Fatal("desktop-active account must not attempt write-back")
+		return errors.New("unreachable")
 	}
 	next, err := svc.refreshCredential(context.Background(), testCredential(), "", host.call, false)
 	if err != nil {
-		t.Fatalf("write-back failure must not fail the rotation: %v", err)
+		t.Fatalf("skipped refresh failed: %v", err)
 	}
-	if next.Auth.RefreshToken != "rt-rotated" {
-		t.Fatalf("unexpected rotated credential: %+v", next.Auth)
-	}
-	if view := svc.desktopSyncStatusView(); view["reason"] != desktopSyncWriteFailed {
-		t.Fatalf("write-back failure must be recorded, got %v", view)
+	if next.Auth.RefreshToken != testCredential().Auth.RefreshToken {
+		t.Fatalf("desktop-active credential was rotated: %+v", next.Auth)
 	}
 }
 

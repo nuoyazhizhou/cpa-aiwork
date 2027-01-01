@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"maps"
 	"path/filepath"
 	"strings"
 	"time"
@@ -427,7 +428,60 @@ func saveCredentialToHostAs(call func(string, []byte) ([]byte, error), cred Cred
 	if err != nil {
 		return failure("internal_error", "cannot encode credential", 500)
 	}
+	raw = mergeExistingHostMetadata(call, cred, fileName, raw)
 	return hostRPC(call, "host.auth.save", map[string]any{"name": fileName, "json": json.RawMessage(raw)}, nil)
+}
+
+// mergeExistingHostMetadata overlays the marshaled credential onto the
+// currently stored file so host-managed per-credential fields (for example the
+// management UI's excluded_models rules) survive plugin saves. The credential's
+// own fields always win; only keys the plugin does not own are inherited.
+func mergeExistingHostMetadata(call func(string, []byte) ([]byte, error), cred Credential, fileName string, raw []byte) []byte {
+	entries, err := hostAuthList(call)
+	if err != nil {
+		return raw
+	}
+	authIndex := ""
+	for _, entry := range entries {
+		if !strings.EqualFold(strings.TrimSpace(entry.Name), fileName) {
+			continue
+		}
+		authIndex = strings.TrimSpace(entry.AuthIndex)
+		break
+	}
+	if authIndex == "" {
+		for _, entry := range entries {
+			existing, loadErr := hostAuthLoad(call, entry.AuthIndex)
+			if loadErr == nil && existing.ID() == cred.ID() {
+				authIndex = strings.TrimSpace(entry.AuthIndex)
+				break
+			}
+		}
+	}
+	if authIndex == "" {
+		return raw
+	}
+	var result struct {
+		JSON json.RawMessage `json:"json"`
+	}
+	if err := hostRPC(call, "host.auth.get", map[string]string{"auth_index": authIndex}, &result); err != nil || len(result.JSON) == 0 {
+		return raw
+	}
+	var base map[string]any
+	if err := json.Unmarshal(result.JSON, &base); err != nil || base == nil {
+		return raw
+	}
+	var overlay map[string]any
+	if err := json.Unmarshal(raw, &overlay); err != nil || overlay == nil {
+		return raw
+	}
+	maps.Copy(base, overlay)
+	base["disabled"] = cred.Disabled
+	merged, err := json.Marshal(base)
+	if err != nil {
+		return raw
+	}
+	return merged
 }
 
 // existingAuthFileName returns the file name the host currently uses for the

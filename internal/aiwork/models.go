@@ -73,6 +73,7 @@ func (s *Service) models(ctx context.Context, method string, raw []byte, call fu
 		upstream = append([]string(nil), cred.ModelSnapshot...)
 	}
 	cfg := s.Config()
+	patterns := parseExcludeModelPatterns(cfg.ExcludeModels)
 	prefix := ""
 	switch site.ID {
 	case SiteCN:
@@ -86,7 +87,7 @@ func (s *Service) models(ctx context.Context, method string, raw []byte, call fu
 	}
 	for _, id := range upstream {
 		id = strings.TrimSpace(id)
-		if id == "" || !modelAllowed(id, cfg.ExcludeAutoModels) {
+		if id == "" || !modelAllowed(id, cfg.ExcludeAutoModels) || isModelExcluded(id, prefix, patterns) {
 			continue
 		}
 		result.Models = append(result.Models, ModelInfo{

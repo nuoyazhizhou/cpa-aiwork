@@ -68,9 +68,18 @@ type Service struct {
 
 // New returns a ready service with default configuration.
 func New() *Service {
-	return &Service{
-		cfg: DefaultPluginConfig(),
+	s := &Service{
+		cfg:        DefaultPluginConfig(),
+		configPath: DefaultConfigPath(),
 	}
+	if s.configPath != "" {
+		if loaded, ok, err := loadConfigFromFile(s.configPath); err == nil && ok {
+			if normalized, normErr := normalizeConfig(loaded); normErr == nil {
+				s.cfg = normalized
+			}
+		}
+	}
+	return s
 }
 
 // Close releases background goroutines.

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -21,8 +22,11 @@ func TestDefaultConfigValues(t *testing.T) {
 	if cfg.QuotaGuardTTLSeconds != DefaultQuotaGuardTTLSeconds || cfg.MaxConcurrency != 3 {
 		t.Fatalf("unexpected ttl/concurrency defaults: %+v", cfg)
 	}
-	if len(ConfigFields()) != 9 {
-		t.Fatalf("expected 9 advertised config fields, got %d", len(ConfigFields()))
+	if cfg.ExcludeModels != "" {
+		t.Fatalf("unexpected exclude_models default: %q", cfg.ExcludeModels)
+	}
+	if len(ConfigFields()) != 10 {
+		t.Fatalf("expected 10 advertised config fields, got %d", len(ConfigFields()))
 	}
 }
 
@@ -129,5 +133,34 @@ func TestUpdateConfigRejectsMalformedPatch(t *testing.T) {
 	}
 	if _, err := svc.UpdateConfig([]byte(`{"auto_checkin_time":"99:99"}`)); err == nil {
 		t.Fatal("invalid clock must be rejected")
+	}
+}
+
+func TestNewWiresDefaultConfigPathWithoutSetConfigPath(t *testing.T) {
+	// New() must wire DefaultConfigPath() so panel saves persist without an
+	// explicit SetConfigPath call (regression: empty configPath made
+	// saveConfigFile a silent no-op and host reconfigure wiped panel writes).
+	path := filepath.Join(t.TempDir(), "config.json")
+	t.Setenv(ConfigPathEnv, path)
+	svc := New()
+	if svc.ConfigPath() != path {
+		t.Fatalf("New() must prewire the standalone config path, got %q", svc.ConfigPath())
+	}
+	if _, err := svc.UpdateConfig([]byte(`{"exclude_auto_models":true}`)); err != nil {
+		t.Fatalf("update failed: %v", err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("config file missing after update: %v", err)
+	}
+	if !strings.Contains(string(raw), `"exclude_auto_models": true`) {
+		t.Fatalf("panel write not persisted: %s", raw)
+	}
+	svc.Close()
+
+	fresh := New()
+	defer fresh.Close()
+	if !fresh.Config().ExcludeAutoModels {
+		t.Fatal("New() must load the persisted standalone config")
 	}
 }
