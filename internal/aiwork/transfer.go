@@ -476,7 +476,6 @@ func mergeExistingHostMetadata(call func(string, []byte) ([]byte, error), cred C
 		return raw
 	}
 	maps.Copy(base, overlay)
-	base["disabled"] = cred.Disabled
 	merged, err := json.Marshal(base)
 	if err != nil {
 		return raw

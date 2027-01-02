@@ -296,7 +296,16 @@ func credentialFromJSON(raw []byte) (Credential, bool, error) {
 		cred.Priority = cred.Meta.Priority
 	}
 	if !cred.Disabled {
-		cred.Disabled = cred.Meta.Disabled
+		// Only inherit meta.disabled when the host-facing top-level flag is
+		// absent. A top-level "disabled": false written by the CPA management
+		// API is authoritative even if a stale meta.disabled=true remains from
+		// an earlier disable; otherwise the next plugin save would re-disable
+		// the credential and the GUI toggle would never stick.
+		var rawTop map[string]json.RawMessage
+		hasTopDisabled := json.Unmarshal(trimmed, &rawTop) == nil && len(rawTop["disabled"]) > 0
+		if !hasTopDisabled {
+			cred.Disabled = cred.Meta.Disabled
+		}
 	}
 	cred.SyncMeta()
 	return cred, true, nil

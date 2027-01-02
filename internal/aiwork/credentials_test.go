@@ -163,3 +163,65 @@ func TestMergePreservesHostMetadata(t *testing.T) {
 		t.Fatal("desktop bundle must be replaced only when provided")
 	}
 }
+
+func TestCredentialFromJSONTopLevelDisabledWinsOverStaleMeta(t *testing.T) {
+	raw := []byte(`{
+		"schema":"cpa-aiwork-account/v1",
+		"provider":"aiwork","type":"aiwork","credential_type":"aiwork",
+		"site":"aiwork-overseas","uid":"u-1",
+		"disabled":false,"meta":{"disabled":true}
+	}`)
+	cred, handled, err := credentialFromJSON(raw)
+	if err != nil || !handled {
+		t.Fatalf("parse failed: handled=%v err=%v", handled, err)
+	}
+	if cred.Disabled || cred.Meta.Disabled {
+		t.Fatalf("explicit top-level disabled=false must win over stale meta.disabled=true: %+v", cred)
+	}
+
+	rawNoTop := []byte(`{
+		"schema":"cpa-aiwork-account/v1",
+		"provider":"aiwork","type":"aiwork","credential_type":"aiwork",
+		"site":"aiwork-overseas","uid":"u-1",
+		"meta":{"disabled":true}
+	}`)
+	cred, handled, err = credentialFromJSON(rawNoTop)
+	if err != nil || !handled || !cred.Disabled || !cred.Meta.Disabled {
+		t.Fatalf("legacy meta-only disabled=true must still be inherited: cred=%+v handled=%v err=%v", cred, handled, err)
+	}
+}
+
+func TestMergeExistingHostMetadataPreservesHostDisabled(t *testing.T) {
+	var captured map[string]any
+	var saved map[string]any
+	call := func(method string, raw []byte) ([]byte, error) {
+		switch method {
+		case "host.auth.list":
+			return []byte(`{"ok":true,"result":{"files":[{"auth_index":"idx-1","name":"aiwork-u-1.json","provider":"aiwork","type":"aiwork"}]}}`), nil
+		case "host.auth.get":
+			return []byte(`{"ok":true,"result":{"auth_index":"idx-1","name":"aiwork-u-1.json","json":{"disabled":true,"excluded_models":["auto-high"]}}}`), nil
+		case "host.auth.save":
+			if err := json.Unmarshal(raw, &captured); err != nil {
+				return nil, err
+			}
+			encoded, _ := json.Marshal(captured["json"])
+			_ = json.Unmarshal(encoded, &saved)
+			return []byte(`{"ok":true,"result":{}}`), nil
+		default:
+			return []byte(`{"ok":true,"result":{}}`), nil
+		}
+	}
+	cred := Credential{
+		Schema: SchemaV1, Provider: Provider, Type: Provider, CredentialType: Provider,
+		Site: SiteOverseas, UID: "u-1", Disabled: false,
+	}
+	if err := saveCredentialToHostAs(call, cred, "aiwork-u-1.json"); err != nil {
+		t.Fatalf("save failed: %v", err)
+	}
+	if saved["disabled"] != true {
+		t.Fatalf("host disabled=true must not be overwritten by plugin stale disabled=false: saved=%v", saved)
+	}
+	if _, ok := saved["excluded_models"]; !ok {
+		t.Fatal("host excluded_models must be preserved")
+	}
+}
